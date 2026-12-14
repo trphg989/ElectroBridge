@@ -1,0 +1,6 @@
+.ctp-picker{margin:12px 0 4px;padding-top:10px;border-top:1px solid #304259;overflow-wrap:anywhere}
+.ctp-picker button{margin:4px 4px 4px 0;max-width:100%;white-space:normal}
+.ctp-library{padding:10px;border:1px solid #304259;border-radius:8px;margin-top:8px;min-width:0}
+.ctp-library details{margin:8px 0;overflow:auto;max-width:100%}
+.ctp-library select,.ctp-library input{width:100%;min-width:0}
+.ctp-pages{display:flex;gap:6px;flex-wrap:wrap}

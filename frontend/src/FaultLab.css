@@ -1,0 +1,6 @@
+.fault-lab .fault-danger{color:#fecaca;background:#391e2a;border:1px solid #a34b58;border-radius:8px;padding:10px;overflow-wrap:anywhere}
+.fault-lab .ct-panel{margin-bottom:16px}
+.fault-lab .ct-scroll{overflow-x:auto}
+.fault-lab .ct-scroll td,.fault-lab .ct-scroll th{white-space:nowrap;padding:8px}
+.fault-lab label{display:block;margin:10px 0}
+.fault-lab .ct-actions{flex-wrap:wrap}

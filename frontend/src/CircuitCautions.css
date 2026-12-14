@@ -1,0 +1,25 @@
+/* Serious solver issues and teaching cautions, scoped to circuit labs. */
+.ct-root .ct-physics .ct-danger-issue {
+  color: #fecaca;
+  background: #361c27;
+  border: 1px solid #a34b58;
+  border-left: 4px solid #f87171;
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.ct-root .ct-ai .ct-caution-heading { color: #fca5a5; }
+.ct-root .ct-ai .ct-caution-list,
+.ct-root .ac-tutor .ac-tutor-cautions {
+  color: #fecaca;
+  background: #361c27;
+  border: 1px solid #a34b58;
+  border-left: 4px solid #f87171;
+  border-radius: 8px;
+  padding: 14px 20px;
+}
+.ct-root .ct-ai .ct-caution-list { padding-left: 32px; }
+.ct-root .ct-ai .ct-caution-list .eb-math-text,
+.ct-root .ac-tutor .ac-tutor-cautions .eb-math-text,
+.ct-root .ac-tutor .ac-tutor-cautions h4 { color: inherit; }

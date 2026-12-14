@@ -1,0 +1,8 @@
+.eb-math-text { min-width: 0; max-width: 100%; line-height: 1.65; overflow-wrap: anywhere; }
+.eb-math-text > :first-child { margin-top: 0; }
+.eb-math-text > :last-child { margin-bottom: 0; }
+.eb-math-text .katex { font-size: 1.05em; }
+.eb-math-text .katex-display { max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 14px 10px; margin: 12px 0; background: #0e1929; border: 1px solid #30435a; border-radius: 8px; }
+.eb-math-text .katex-display > .katex { min-width: max-content; }
+.eb-math-text pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.eb-math-text .katex-error { color: #fcd34d !important; }

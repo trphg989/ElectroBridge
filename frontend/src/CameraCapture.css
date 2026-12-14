@@ -1,0 +1,5 @@
+.eb-camera { display: grid; gap: 10px; margin: 12px 0; min-width: 0; }
+.eb-camera video { display: block; width: 100%; max-height: 360px; object-fit: contain; background: #0b1928; border-radius: 10px; }
+.eb-camera-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.eb-camera-actions button { flex: 1 1 130px; }
+.eb-camera-error { color: #fca5a5; background: #361c27; border: 1px solid #a34b58; border-radius: 8px; padding: 10px; margin: 0; }

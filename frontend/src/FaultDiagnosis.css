@@ -1,0 +1,6 @@
+.fault-lab .fault-diagnosis textarea{display:block;width:100%;box-sizing:border-box;resize:vertical;margin-top:6px;color:inherit;background:rgba(0,0,0,.15);border:1px solid #52677c;border-radius:8px;padding:10px;font:inherit}
+.fault-lab .fault-diagnosis-options{display:flex;flex-wrap:wrap;gap:20px;align-items:center}
+.fault-lab .fault-diagnosis-options label{display:flex;align-items:center;gap:8px}
+.fault-lab .fault-diagnosis-options input{width:18px;height:18px;flex:none;margin:0}
+.fault-lab .fault-diagnosis li{margin:8px 0;overflow-wrap:anywhere}
+.fault-lab .fault-diagnosis ul.fault-danger{padding-left:30px}

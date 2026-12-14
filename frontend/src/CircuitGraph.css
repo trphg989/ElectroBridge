@@ -1,0 +1,7 @@
+.ct-root .ct-graph{margin-top:1.2rem;padding:1rem;background:#0c1a2b;border:1px solid #52718e;border-radius:12px;color:#e8f1ff}
+.ct-root .ct-graph h4{margin:0 0 .6rem;color:#9edbff;font-size:1.1rem}
+.ct-root .ct-graph-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+.ct-root .ct-graph-actions{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.ct-root .ct-graph-svg{display:block;width:100%;height:auto;background:#091522;border:1px solid #405a75;border-radius:10px;color:#c6d8e9;margin:12px 0}
+.ct-root .ct-graph summary{cursor:pointer;color:#9edbff;padding:8px 0}
+@media(max-width:650px){.ct-root .ct-graph-controls{grid-template-columns:1fr}}

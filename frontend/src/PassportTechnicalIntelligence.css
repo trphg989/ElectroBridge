@@ -1,0 +1,17 @@
+.pti-root { margin: 16px 0; color: #e2e8f0; font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.pti-root h4 { font-size: 16px; margin: 0 0 8px; }
+.pti-muted { color: #94a3b8; }
+.pti-warning { border: 1px solid #65502e; background: #2d2519; color: #fcd68a; border-radius: 8px; padding: 12px; line-height: 1.6; }
+.pti-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(105px,1fr)); gap: 8px; margin: 12px 0; }
+.pti-metrics > div { background: #152237; padding: 12px; border-radius: 8px; color: #94a3b8; }
+.pti-metrics strong { display: block; color: #e2e8f0; margin-top: 5px; }
+.pti-root details { border: 1px solid #304259; border-radius: 8px; padding: 10px; margin: 9px 0; }
+.pti-root summary { cursor: pointer; font-weight: 600; color: #7dd3fc; }
+.pti-scroll { overflow-x: auto; margin-top: 10px; }
+.pti-root table { width: 100%; min-width: 380px; border-collapse: collapse; text-align: left; }
+.pti-root th,.pti-root td { border-bottom: 1px solid #304259; padding: 9px; vertical-align: top; }
+.pti-root th { color: #94a3b8; }
+.pti-root small { display: block; color: #94a3b8; margin-top: 5px; }
+.pti-root .pti-evidence { padding: 7px; font-size: 12px; }
+.pti-root blockquote { margin: 8px 0; white-space: pre-wrap; color: #cbd5e1; }
+.pti-issue { border-left: 3px solid #fbbf24; padding: 8px 12px; margin: 10px 0; background: #172337; }
