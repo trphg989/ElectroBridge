@@ -1,0 +1,4 @@
+ElectroBridge V0.14.4 — Serial Monitor
+Uses AVR8js 0.21.0 AVRUSART, automatic firmware baud configuration, ASCII RX queue, bounded TX console, numeric single-series plotter and TXT export. RX uses simulated character timing and waits for unread data; TX captures register-write events. No physical UART wiring, framing error or baud mismatch simulation. Reset/reload clears serial state. UI follows shared monitor description styling.
+Tests: node --test tests/arduinoEngine.test.cjs tests/arduinoAnalog.test.cjs tests/arduinoSignals.test.cjs tests/arduinoSerial.test.cjs; npm run build.
+Manual: C++ Serial ADC, Compile & Run, change A0, inspect console/plot; stop, C++ Serial Echo, Compile & Run, send 1 and 0 without line ending, check D13 and echo. Verify clear/export, pause/resume, reset and old modules.

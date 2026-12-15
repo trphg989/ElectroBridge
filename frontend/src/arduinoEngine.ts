@@ -1,7 +1,8 @@
-import { CPU, avrInstruction, AVRADC, adcConfig, ADCMuxInputType, AVRIOPort, AVRTimer, portBConfig, portCConfig, portDConfig, timer0Config, timer1Config, timer2Config } from 'avr8js'
+import { CPU, avrInstruction, AVRUSART, usart0Config, AVRADC, adcConfig, ADCMuxInputType, AVRIOPort, AVRTimer, portBConfig, portCConfig, portDConfig, timer0Config, timer1Config, timer2Config } from 'avr8js'
 import { SignalTrace, type Drive } from './arduinoSignals'
 import { parseIntelHex } from './arduinoHex'
 import { ANALOG_CHANNELS, type ADCReading } from './arduinoAnalog'
+import { SerialBuffer } from './arduinoSerial'
 export const CLOCK_HZ=16_000_000
 export class ArduinoEngine {
   readonly cpu:CPU
@@ -10,6 +11,8 @@ export class ArduinoEngine {
   readonly d:AVRIOPort
   readonly timers:AVRTimer[]
   readonly adc:AVRADC
+  readonly usart:AVRUSART
+  readonly serial=new SerialBuffer()
   private readings:(ADCReading|null)[]=Array.from({length:ANALOG_CHANNELS},()=>null)
   private drives:Drive[]=Array.from({length:20},()=>'auto')
   private traces=Array.from({length:20},()=>new SignalTrace())
@@ -28,6 +31,8 @@ export class ArduinoEngine {
       })
     }
     for(const trace of this.traces)trace.reset(0,false)
+    this.usart=new AVRUSART(this.cpu,usart0Config,CLOCK_HZ)
+    this.usart.onByteTransmit=byte=>{if(this.usart.txEnable)this.serial.push(byte,this.cpu.cycles)}
     this.adc=new AVRADC(this.cpu,adcConfig)
     this.adc.channelValues.fill(0)
     let pending:{channel:number;reference:number}|null=null
@@ -49,6 +54,9 @@ export class ArduinoEngine {
     const end=this.cpu.cycles+cycles
     while(this.cpu.cycles<end){
       if(this.cpu.pc<0||this.cpu.pc>=this.cpu.progMem.length||this.cpu.progMem[this.cpu.pc]===0xffff) throw new Error('Execution reached unprogrammed flash')
+      if(this.serial.pending.length&&this.usart.rxEnable&&!this.usart.rxBusy&&!(this.cpu.data[usart0Config.UCSRA]&0x80)){
+        if(this.usart.writeByte(this.serial.pending[0]))this.serial.pending.shift()
+      }
       avrInstruction(this.cpu);this.cpu.tick()
     }
   }
@@ -77,7 +85,7 @@ export class ArduinoEngine {
   setD2(high:boolean){this.setDrive(2,high?'high':'low')}
   signal(i:number){this.pin(i);return this.traces[i].measure(this.cpu.cycles,CLOCK_HZ)}
   snapshot(){
-    return {cycles:this.cpu.cycles,pc:this.cpu.pc,analog:this.readings.map((reading,i)=>({voltage:Number(this.adc.channelValues[i]),reading})),pins:Array.from({length:20},(_,i)=>{
+    return {cycles:this.cpu.cycles,pc:this.cpu.pc,serial:{text:this.serial.text,points:[...this.serial.points],pending:this.serial.pending.length,rx:this.usart.rxEnable,tx:this.usart.txEnable,baud:this.usart.baudRate},analog:this.readings.map((reading,i)=>({voltage:Number(this.adc.channelValues[i]),reading})),pins:Array.from({length:20},(_,i)=>{
       const [port,bit]=i<8?[this.d,i] as const:i<14?[this.b,i-8] as const:[this.c,i-14] as const
       const state=port.pinState(bit);return {name:i<14?`D${i}`:`A${i-14}`,state,level:Boolean(this.cpu.data[port.portConfig.PIN]&(1<<bit))}
     })}

@@ -12,3 +12,4 @@
 .arduino-lab .analog-channels button small{color:#a5b5c8}
 .arduino-lab .analog-channels button[aria-pressed=true]{background:#17384d;border-color:#38bdf8;outline:1px solid #38bdf8}
 .arduino-lab .analog-channels button:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
+.serial-monitor{border:1px solid #64748b;border-radius:12px;padding:16px;min-width:0}.serial-log{background:#0a111c;color:#86efac;min-height:180px;max-height:280px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;border-radius:8px;font:13px/1.6 monospace}.serial-monitor input:not([type=checkbox]){flex:1;min-width:120px;padding:8px;background:#142733;color:#e2e8f0;border:1px solid #64748b;border-radius:6px}.serial-monitor select{padding:6px}.serial-plot svg{width:100%;max-height:240px;background:#142733;color:#cbd5e1;border-radius:8px}.serial-monitor button[aria-pressed=true]{outline:1px solid #38bdf8}
