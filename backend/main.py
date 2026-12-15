@@ -92,6 +92,8 @@ from spice_api import router as spice_router
 app.include_router(spice_router)
 from engineering_inspector_api import router as engineering_router
 app.include_router(engineering_router)
+from arduino_compile_api import router as arduino_compile_router
+app.include_router(arduino_compile_router)
 
 # ==========================================
 # UPLOAD CONFIGURATION

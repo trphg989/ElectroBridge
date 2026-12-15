@@ -36,6 +36,8 @@ class DemoGateway:
         if scope['type'] != 'http':
             return await self.api(scope, receive, send)
         path = scope['path']
+        if path.startswith('/api/arduino/'):
+            return await JSONResponse({'detail':'Arduino compilation is disabled in hosted mode.'}, status_code=403)(scope, receive, send)
         is_api = path == '/api' or path.startswith('/api/')
         headers = dict(scope['headers'])
         async def secured_send(message):
