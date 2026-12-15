@@ -11,6 +11,7 @@ import './Navigation.css'
 const DatasheetDecoder = lazy(() => import('./DatasheetDecoder'))
 const ComponentPassport = lazy(() => import('./ComponentPassport'))
 const CircuitTutor = lazy(() => import('./CircuitTutor'))
+const ArduinoLab = lazy(() => import('./ArduinoLab'))
 const VirtualLab = lazy(() => import('./VirtualLab'))
 const LearningJourney = lazy(() => import('./LearningJourney'))
 const ComponentAlternatives = lazy(() => import('./ComponentAlternatives'))
@@ -90,6 +91,7 @@ export default function App() {
           <button className={`nav-item ${activeModule === 'alternatives' ? 'active' : ''}`} aria-pressed={activeModule === 'alternatives'}
             onClick={() => openModule('alternatives')}>Component Alternatives</button>
           <button className={`nav-item ${activeModule === 'virtual-lab' ? 'active' : ''}`} aria-pressed={activeModule === 'virtual-lab'} onClick={() => openModule('virtual-lab')}>Virtual Lab</button>
+        <button className={`nav-item ${activeModule === 'arduino-lab' ? 'active' : ''}`} aria-pressed={activeModule === 'arduino-lab'} onClick={() => openModule('arduino-lab')}>Arduino Lab</button>
         </nav>
         <div className="eb-account">
         <div className="api-status" role="status" aria-live="polite" style={{
@@ -117,6 +119,7 @@ export default function App() {
           {opened.has('alternatives') && <Suspense fallback={<ModuleLoading />}><ComponentAlternatives key={comparison.revision} initialOriginal={comparison.original} /></Suspense>}
         </div>
         <div hidden={activeModule !== 'virtual-lab'}>{opened.has('virtual-lab') && <Suspense fallback={<ModuleLoading />}><VirtualLab /></Suspense>}</div>
+      <div hidden={activeModule !== 'arduino-lab'}>{opened.has('arduino-lab') && <Suspense fallback={<ModuleLoading />}><ArduinoLab active={activeModule === 'arduino-lab'} /></Suspense>}</div>
       </main>
       <footer className="footer">
         <span>ElectroBridge &copy; 2026</span>

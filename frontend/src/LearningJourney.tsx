@@ -4,7 +4,7 @@ import type { Passport } from './passportApi'
 import './LearningJourney.css'
 
 export type Lab = 'dc-rc' | 'ac' | 'signal' | 'fault'
-export type Module = 'journey' | 'finder' | 'datasheet' | 'passport' | 'circuit' | 'alternatives' | 'virtual-lab'
+export type Module = 'journey' | 'finder' | 'datasheet' | 'passport' | 'circuit' | 'alternatives' | 'virtual-lab' | 'arduino-lab'
 export type JourneyStep = { title: string; description: string; module: Module; lab?: Lab }
 const steps: JourneyStep[] = [
   {title:'Scan & identify',description:'Capture or upload a component photo and review the identification.',module:'finder'},
