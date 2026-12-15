@@ -1,0 +1,10 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const ts=require('typescript');const Module=require('node:module');
+const old=Module._extensions['.ts'];Module._extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,file);
+const {SignalTrace,PWM_PINS}=require('../src/arduinoSignals.ts');if(old)Module._extensions['.ts']=old;else delete Module._extensions['.ts'];
+const clock=16000000;
+test('measure actual high time and rising edge period',()=>{const t=new SignalTrace();t.reset(0,false);t.record(100,true);t.record(8100,false);t.record(16100,true);const m=t.measure(16100,clock);assert.equal(m.duty,.5);assert.equal(m.hz,1000)});
+test('steady low and high have no frequency',()=>{const t=new SignalTrace();t.reset(0,false);assert.equal(t.measure(clock,clock).duty,0);t.record(clock,true);const m=t.measure(clock*2,clock);assert.equal(m.duty,1);assert.equal(m.hz,null)});
+test('incomplete pulse has no frequency',()=>{const t=new SignalTrace();t.reset(0,false);t.record(100,true);t.record(200,false);assert.equal(t.measure(200,clock).hz,null)});
+test('old pulse measurement expires',()=>{const t=new SignalTrace();t.reset(0,true);t.record(8000,false);t.record(16000,true);assert.equal(t.measure(16000,clock).hz,1000);assert.equal(t.measure(clock,clock).hz,null)});
+test('trace memory bounded and reset clears history',()=>{const t=new SignalTrace();t.reset(0,false);for(let i=1;i<500;i++)t.record(i,i%2===1);assert.equal(t.measure(500,clock).edges.length,128);t.reset(0,false);assert.equal(t.measure(0,clock).edges.length,1)});
+test('same-cycle changes coalesce and PWM pin list matches Uno',()=>{const t=new SignalTrace();t.reset(0,false);t.record(1,true);t.record(1,false);assert.equal(t.measure(1,clock).edges.length,2);assert.deepEqual(PWM_PINS,[3,5,6,9,10,11])});
