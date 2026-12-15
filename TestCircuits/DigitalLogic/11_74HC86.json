@@ -1,0 +1,178 @@
+{
+  "format": "electrobridge-schematic",
+  "version": 1,
+  "parts": [
+    {
+      "id": 1,
+      "kind": 66,
+      "x": 100,
+      "y": 130,
+      "rotation": 0,
+      "value": "1"
+    },
+    {
+      "id": 2,
+      "kind": 66,
+      "x": 100,
+      "y": 250,
+      "rotation": 0,
+      "value": "0"
+    },
+    {
+      "id": 3,
+      "kind": 37,
+      "x": 410,
+      "y": 190,
+      "rotation": 0,
+      "value": "74HC86"
+    },
+    {
+      "id": 4,
+      "kind": 67,
+      "x": 690,
+      "y": 190,
+      "rotation": 0,
+      "value": "Probe"
+    },
+    {
+      "id": 5,
+      "kind": 66,
+      "x": 100,
+      "y": 360,
+      "rotation": 0,
+      "value": "1"
+    },
+    {
+      "id": 6,
+      "kind": 66,
+      "x": 100,
+      "y": 460,
+      "rotation": 0,
+      "value": "0"
+    }
+  ],
+  "wires": [
+    {
+      "a": {
+        "id": 1,
+        "pin": 0
+      },
+      "b": {
+        "id": 3,
+        "pin": 0
+      },
+      "points": []
+    },
+    {
+      "a": {
+        "id": 2,
+        "pin": 0
+      },
+      "b": {
+        "id": 3,
+        "pin": 1
+      },
+      "points": []
+    },
+    {
+      "a": {
+        "id": 5,
+        "pin": 0
+      },
+      "b": {
+        "id": 3,
+        "pin": 8
+      },
+      "points": []
+    },
+    {
+      "a": {
+        "id": 6,
+        "pin": 0
+      },
+      "b": {
+        "id": 3,
+        "pin": 9
+      },
+      "points": []
+    },
+    {
+      "a": {
+        "id": 6,
+        "pin": 0
+      },
+      "b": {
+        "id": 3,
+        "pin": 2
+      },
+      "points": []
+    },
+    {
+      "a": {
+        "id": 6,
+        "pin": 0
+      },
+      "b": {
+        "id": 3,
+        "pin": 3
+      },
+      "points": []
+    },
+    {
+      "a": {
+        "id": 6,
+        "pin": 0
+      },
+      "b": {
+        "id": 3,
+        "pin": 4
+      },
+      "points": []
+    },
+    {
+      "a": {
+        "id": 6,
+        "pin": 0
+      },
+      "b": {
+        "id": 3,
+        "pin": 5
+      },
+      "points": []
+    },
+    {
+      "a": {
+        "id": 6,
+        "pin": 0
+      },
+      "b": {
+        "id": 3,
+        "pin": 6
+      },
+      "points": []
+    },
+    {
+      "a": {
+        "id": 6,
+        "pin": 0
+      },
+      "b": {
+        "id": 3,
+        "pin": 7
+      },
+      "points": []
+    },
+    {
+      "a": {
+        "id": 3,
+        "pin": 10
+      },
+      "b": {
+        "id": 4,
+        "pin": 0
+      },
+      "points": []
+    }
+  ],
+  "junctions": []
+}

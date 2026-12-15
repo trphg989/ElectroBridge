@@ -1,0 +1,112 @@
+{
+  "format": "electrobridge-schematic",
+  "version": 1,
+  "parts": [
+    {
+      "id": 1,
+      "kind": 76,
+      "value": "06_DFF_Reset",
+      "x": 410,
+      "y": 240,
+      "rotation": 0
+    },
+    {
+      "id": 2,
+      "kind": 66,
+      "value": "1",
+      "x": 90,
+      "y": 60,
+      "rotation": 0
+    },
+    {
+      "id": 3,
+      "kind": 75,
+      "value": "Clock",
+      "x": 90,
+      "y": 160,
+      "rotation": 0
+    },
+    {
+      "id": 4,
+      "kind": 66,
+      "value": "1",
+      "x": 90,
+      "y": 260,
+      "rotation": 0
+    },
+    {
+      "id": 5,
+      "kind": 67,
+      "value": "Probe",
+      "x": 740,
+      "y": 60,
+      "rotation": 0
+    },
+    {
+      "id": 6,
+      "kind": 67,
+      "value": "Probe",
+      "x": 740,
+      "y": 145,
+      "rotation": 0
+    }
+  ],
+  "wires": [
+    {
+      "a": {
+        "id": 2,
+        "pin": 0
+      },
+      "b": {
+        "id": 1,
+        "pin": 0
+      },
+      "points": []
+    },
+    {
+      "a": {
+        "id": 3,
+        "pin": 0
+      },
+      "b": {
+        "id": 1,
+        "pin": 1
+      },
+      "points": []
+    },
+    {
+      "a": {
+        "id": 4,
+        "pin": 0
+      },
+      "b": {
+        "id": 1,
+        "pin": 2
+      },
+      "points": []
+    },
+    {
+      "a": {
+        "id": 1,
+        "pin": 3
+      },
+      "b": {
+        "id": 5,
+        "pin": 0
+      },
+      "points": []
+    },
+    {
+      "a": {
+        "id": 1,
+        "pin": 4
+      },
+      "b": {
+        "id": 6,
+        "pin": 0
+      },
+      "points": []
+    }
+  ],
+  "junctions": []
+}

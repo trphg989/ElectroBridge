@@ -1,0 +1,93 @@
+{
+  "format": "electrobridge-schematic",
+  "version": 1,
+  "parts": [
+    {
+      "id": 1,
+      "kind": 66,
+      "x": 110,
+      "y": 110,
+      "rotation": 0,
+      "value": "1"
+    },
+    {
+      "id": 2,
+      "kind": 66,
+      "x": 370,
+      "y": 110,
+      "rotation": 0,
+      "value": "1"
+    },
+    {
+      "id": 3,
+      "kind": 68,
+      "x": 630,
+      "y": 110,
+      "rotation": 0,
+      "value": "AND"
+    },
+    {
+      "id": 4,
+      "kind": 70,
+      "x": 110,
+      "y": 310,
+      "rotation": 0,
+      "value": "NOT"
+    },
+    {
+      "id": 5,
+      "kind": 67,
+      "x": 370,
+      "y": 310,
+      "rotation": 0,
+      "value": "Probe"
+    }
+  ],
+  "wires": [
+    {
+      "a": {
+        "id": 1,
+        "pin": 0
+      },
+      "b": {
+        "id": 3,
+        "pin": 0
+      },
+      "points": []
+    },
+    {
+      "a": {
+        "id": 2,
+        "pin": 0
+      },
+      "b": {
+        "id": 3,
+        "pin": 1
+      },
+      "points": []
+    },
+    {
+      "a": {
+        "id": 3,
+        "pin": 2
+      },
+      "b": {
+        "id": 4,
+        "pin": 0
+      },
+      "points": []
+    },
+    {
+      "a": {
+        "id": 4,
+        "pin": 1
+      },
+      "b": {
+        "id": 5,
+        "pin": 0
+      },
+      "points": []
+    }
+  ],
+  "junctions": []
+}

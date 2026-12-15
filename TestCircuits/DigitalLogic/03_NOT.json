@@ -1,0 +1,55 @@
+{
+  "format": "electrobridge-schematic",
+  "version": 1,
+  "parts": [
+    {
+      "id": 1,
+      "kind": 66,
+      "x": 100,
+      "y": 130,
+      "rotation": 0,
+      "value": "1"
+    },
+    {
+      "id": 2,
+      "kind": 70,
+      "x": 410,
+      "y": 190,
+      "rotation": 0,
+      "value": "NOT"
+    },
+    {
+      "id": 3,
+      "kind": 67,
+      "x": 690,
+      "y": 190,
+      "rotation": 0,
+      "value": "Probe"
+    }
+  ],
+  "wires": [
+    {
+      "a": {
+        "id": 1,
+        "pin": 0
+      },
+      "b": {
+        "id": 2,
+        "pin": 0
+      },
+      "points": []
+    },
+    {
+      "a": {
+        "id": 2,
+        "pin": 1
+      },
+      "b": {
+        "id": 3,
+        "pin": 0
+      },
+      "points": []
+    }
+  ],
+  "junctions": []
+}

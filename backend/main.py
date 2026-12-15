@@ -88,6 +88,10 @@ app.include_router(transient_router)
 app.include_router(ac_router)
 app.include_router(signal_router)
 app.include_router(fault_router)
+from spice_api import router as spice_router
+app.include_router(spice_router)
+from engineering_inspector_api import router as engineering_router
+app.include_router(engineering_router)
 
 # ==========================================
 # UPLOAD CONFIGURATION
