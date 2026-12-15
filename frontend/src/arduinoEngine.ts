@@ -1,6 +1,7 @@
-import { CPU, avrInstruction, AVRIOPort, AVRTimer, portBConfig, portCConfig, portDConfig, timer0Config, timer1Config, timer2Config } from 'avr8js'
+import { CPU, avrInstruction, AVRADC, adcConfig, ADCMuxInputType, AVRIOPort, AVRTimer, portBConfig, portCConfig, portDConfig, timer0Config, timer1Config, timer2Config } from 'avr8js'
 import { SignalTrace, type Drive } from './arduinoSignals'
 import { parseIntelHex } from './arduinoHex'
+import { ANALOG_CHANNELS, type ADCReading } from './arduinoAnalog'
 export const CLOCK_HZ=16_000_000
 export class ArduinoEngine {
   readonly cpu:CPU
@@ -8,6 +9,8 @@ export class ArduinoEngine {
   readonly c:AVRIOPort
   readonly d:AVRIOPort
   readonly timers:AVRTimer[]
+  readonly adc:AVRADC
+  private readings:(ADCReading|null)[]=Array.from({length:ANALOG_CHANNELS},()=>null)
   private drives:Drive[]=Array.from({length:20},()=>'auto')
   private traces=Array.from({length:20},()=>new SignalTrace())
   private modes=Array.from({length:20},()=>false)
@@ -25,6 +28,20 @@ export class ArduinoEngine {
       })
     }
     for(const trace of this.traces)trace.reset(0,false)
+    this.adc=new AVRADC(this.cpu,adcConfig)
+    this.adc.channelValues.fill(0)
+    let pending:{channel:number;reference:number}|null=null
+    const read=this.adc.onADCRead
+    const complete=this.adc.completeADCRead.bind(this.adc)
+    this.adc.onADCRead=input=>{
+      pending=input.type===ADCMuxInputType.SingleEnded&&input.channel<ANALOG_CHANNELS?{channel:input.channel,reference:this.adc.referenceVoltage}:null
+      read(input)
+    }
+    this.adc.completeADCRead=value=>{
+      complete(value)
+      if(pending)this.readings[pending.channel]={value,reference:pending.reference,cycle:this.cpu.cycles}
+      pending=null
+    }
     this.timers=[new AVRTimer(this.cpu,timer0Config),new AVRTimer(this.cpu,timer1Config),new AVRTimer(this.cpu,timer2Config)]
   }
   runCycles(cycles:number){
@@ -52,10 +69,15 @@ export class ArduinoEngine {
     const level=this.applyInput(i)
     if(!(this.cpu.data[port.portConfig.DDR]&(1<<bit)))this.traces[i].record(this.cpu.cycles,level)
   }
+  setAnalogVoltage(channel:number,voltage:number){
+    if(!Number.isInteger(channel)||channel<0||channel>=ANALOG_CHANNELS)throw new Error('Invalid analog channel')
+    if(!Number.isFinite(voltage)||voltage<0||voltage>5)throw new Error('Analog voltage must be 0–5 V')
+    this.adc.channelValues[channel]=voltage
+  }
   setD2(high:boolean){this.setDrive(2,high?'high':'low')}
   signal(i:number){this.pin(i);return this.traces[i].measure(this.cpu.cycles,CLOCK_HZ)}
   snapshot(){
-    return {cycles:this.cpu.cycles,pc:this.cpu.pc,pins:Array.from({length:20},(_,i)=>{
+    return {cycles:this.cpu.cycles,pc:this.cpu.pc,analog:this.readings.map((reading,i)=>({voltage:Number(this.adc.channelValues[i]),reading})),pins:Array.from({length:20},(_,i)=>{
       const [port,bit]=i<8?[this.d,i] as const:i<14?[this.b,i-8] as const:[this.c,i-14] as const
       const state=port.pinState(bit);return {name:i<14?`D${i}`:`A${i-14}`,state,level:Boolean(this.cpu.data[port.portConfig.PIN]&(1<<bit))}
     })}

@@ -1,2 +1,14 @@
 .arduino-lab{padding:20px;display:grid;gap:16px}.arduino-lab h1,.arduino-lab h2{margin:0 0 8px}.arduino-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.arduino-controls button,.arduino-lab article button{padding:8px 14px;border:1px solid #64748b;border-radius:6px;cursor:pointer}.arduino-controls button:disabled{opacity:.45;cursor:default}.arduino-layout{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}.arduino-layout article{border:1px solid #64748b;border-radius:12px;padding:16px;min-width:0}.arduino-lab textarea{width:100%;box-sizing:border-box;font-family:monospace;resize:vertical}.arduino-board{background:#095b6d;color:#fff}.arduino-pins{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:14px 0}.arduino-pins div{display:grid;gap:4px;background:#142733;padding:7px;border-radius:4px;text-align:center}.arduino-pins div.high{background:#206b43}.arduino-pins small{font-size:10px}.arduino-led{display:inline-block;font-size:13px;background:#26323a;padding:5px 9px;border-radius:6px}.arduino-led.on{background:#ffd34d;color:#151515}.arduino-error{color:#f87171}
 .gpio-monitor{border:1px solid #64748b;border-radius:12px;padding:16px;min-width:0}.gpio-monitor select{margin:4px;padding:6px}.gpio-monitor svg{width:100%;max-height:180px;background:#142733;color:#cbd5e1;border-radius:8px}.gpio-metrics{display:flex;flex-wrap:wrap;gap:16px;padding:10px 0}.gpio-led{border:1px solid #64748b;border-radius:6px;padding:4px 12px;color:#fff;text-shadow:0 1px 3px #000}.gpio-monitor p{font-size:13px}
+
+.analog-monitor{border:1px solid #64748b;border-radius:12px;padding:16px;min-width:0}.analog-monitor select{margin:4px;padding:6px}.analog-slider{display:grid;gap:8px;margin:12px 0}.analog-slider input{width:100%;max-width:620px}.analog-channels{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:8px}.analog-channels button{display:grid;gap:4px;text-align:left}.analog-channels button[aria-pressed=true]{outline:2px solid #38bdf8}.analog-monitor p{font-size:13px}
+
+/* Shared monitor notes and analog channel styling */
+.arduino-lab .arduino-section-description{display:flex;align-items:flex-start;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(148,163,184,.28);color:#94a3b8;font-size:12px;line-height:1.6}
+.arduino-section-description>div{flex:1;min-width:0;display:grid;gap:6px}
+.arduino-lab .arduino-section-description p{margin:0;font-size:12px;line-height:1.6;color:inherit}
+.arduino-note-icon{flex:none;font-size:15px;line-height:1.3;color:#8ba9c5}
+.arduino-lab .analog-channels button{background:#1c2938;color:#e2e8f0;border-color:#475569;padding:10px 12px}
+.arduino-lab .analog-channels button small{color:#a5b5c8}
+.arduino-lab .analog-channels button[aria-pressed=true]{background:#17384d;border-color:#38bdf8;outline:1px solid #38bdf8}
+.arduino-lab .analog-channels button:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
