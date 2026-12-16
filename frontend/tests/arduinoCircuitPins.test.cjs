@@ -1,0 +1,11 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const ts=require('typescript');const Module=require('node:module');
+const old=Module._extensions['.ts'];Module._extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,file);
+const {unoPins,unoConnections,arduinoUnoKind}=require('../src/arduinoCircuitPins.ts');const {library}=require('../src/virtualLabLibrary.ts');const {buildNetlist}=require('../src/virtualLabNetlist.ts');
+if(old)Module._extensions['.ts']=old;else delete Module._extensions['.ts'];
+const uno={id:1,kind:arduinoUnoKind,value:'ATmega328P'};
+test('persisted Uno kind and header order',()=>{assert.equal(arduinoUnoKind,41);assert.equal(library[41].name,'Arduino Uno R3');assert.equal(unoPins().length,26);assert.deepEqual(unoPins().slice(0,6).map(p=>p.name),['5V','3.3V','GND','VIN','RESET','AREF']);assert.equal(unoPins()[25].name,'D13')});
+test('GPIO and ADC mapping',()=>{const p=unoPins();assert.deepEqual(p.slice(12).map(x=>x.gpio),Array.from({length:14},(_,i)=>i));assert.deepEqual(p.slice(6,12).map(x=>[x.gpio,x.adc]),Array.from({length:6},(_,i)=>[14+i,i]));assert.ok(p.slice(0,6).every(x=>x.gpio===null&&x.adc===null))});
+test('PWM and serial metadata',()=>{assert.deepEqual(unoPins().filter(p=>p.pwm).map(p=>p.gpio),[3,5,6,9,10,11]);assert.deepEqual(unoPins().filter(p=>p.serial).map(p=>[p.name,p.serial]),[['D0','RX'],['D1','TX']])});
+test('incident wire mapping in both directions and isolated pins',()=>{const w=(a,b)=>({a,b,points:[]});const pins=unoConnections(uno,[w({id:1,pin:25},{id:2,pin:0}),w({id:-1,pin:0},{id:1,pin:2}),w({id:2,pin:1},{id:3,pin:0})]);assert.deepEqual(pins.filter(p=>p.connected).map(p=>p.name),['GND','D13']);assert.ok(unoConnections(uno,[]).every(p=>!p.connected))});
+test('invalid terminal and component rejected',()=>{assert.throws(()=>unoConnections(uno,[{a:{id:1,pin:26},b:{id:2,pin:0},points:[]} ]));assert.throws(()=>unoConnections({...uno,kind:0},[]))});
+test('ordinary DC solver still rejects Uno',()=>{assert.throws(()=>buildNetlist([uno,{id:2,kind:1,value:'0 V'}],[],[]),/schematic only/)});
