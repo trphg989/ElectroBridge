@@ -1,0 +1,15 @@
+import { createCompiler, validateHex } from './browserCompilerGuard.mjs'
+export const browserCompilerEnabled = import.meta.env.DEV
+export function makeBrowserCompiler(){
+ const guard=createCompiler(()=>new Worker('/__eb_wasm/worker.js',{type:'module'}))
+ return {
+  cancel:guard.cancel,
+  async compile(source:string){
+   if(!browserCompilerEnabled)throw Error('Browser compiler is local experimental only.')
+   // Arduino header injection only; this is C++, not the full Arduino .ino preprocessor.
+   const result=await guard.compile('#include <Arduino.h>\n#line 1 "Sketch.ino"\n'+source)
+   if(validateHex(result.hex)!==result.validatedHexBytes)throw Error('Firmware validation mismatch')
+   return {success:true,hex:result.hex,diagnostics:`Browser WASM: validated ${result.validatedHexBytes} flash bytes. SRAM not measured. Experimental AVR core 1.8.7.`}
+  }
+ }
+}
