@@ -5,6 +5,7 @@
 Design | Simulate | Program | Analyze | Learn
 
 Current version: **1.0.0-rc.4**
+Created by: Phuong Nguyen, Lam Tran, Thanh Pham, and Bao Tran
 
 ## Overview
 
