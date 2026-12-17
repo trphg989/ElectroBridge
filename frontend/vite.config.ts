@@ -1,4 +1,4 @@
-﻿import react from '@vitejs/plugin-react'
+import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -46,6 +46,13 @@ function productionWasm(): Plugin {
         'https://github.com/pcbkit-io/toolchain/tree/avr-gcc-15.2.0-pcbkit-4/avr',
         'Upstream license and copyright notices: NOTICE.json and licenses.tar.gz in this directory.',
         'Runtime checksums: manifest.json in this directory.',
+        'Additional license texts:',
+        '/third-party/pcbkit/GPL-3.0.txt',
+        '/third-party/pcbkit/LGPL-3.0.txt',
+        '/third-party/pcbkit/LGPL-2.1.txt',
+        '/third-party/pcbkit/EMSCRIPTEN-LICENSE.txt',
+        'Pinned build recipe:',
+        'https://github.com/pcbkit-io/toolchain/tree/58a15c764b5f0b3b8ac9134ec040a552c35b59ce/avr',
         'ElectroBridge adapter: worker.js in this directory.',
         'No Arduino hardware upload. Core-only C++ sketch support; no full .ino preprocessing.',
         ''
