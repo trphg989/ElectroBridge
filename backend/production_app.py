@@ -183,6 +183,10 @@ class DemoGateway:
                     delivered = True
                     return {'type':'http.request', 'body':bytes(body), 'more_body':False}
                 return await receive()
+            # Grant hosted debugging only after all gateway checks.
+            if path == '/api/arduino/debug' and method == 'POST':
+                scope = dict(scope)
+                scope['electrobridge_hosted_debug'] = True
             return await self.api(scope, replay, secured_send)
         finally:
             self.active -= 1

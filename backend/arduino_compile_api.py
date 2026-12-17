@@ -86,5 +86,7 @@ from arduino_debugger import DebugRequest, debug
 
 @router.post('/debug')
 def debug_endpoint(payload: DebugRequest, request: Request):
-    local_only(request)
+    # Trust only an internal ASGI scope marker from DemoGateway.
+    if request.scope.get('electrobridge_hosted_debug') is not True:
+        local_only(request)
     return debug(payload)
