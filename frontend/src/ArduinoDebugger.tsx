@@ -36,7 +36,7 @@ export default function ArduinoDebugger({source, diagnostics, compileStatus, con
     }catch(e){setError(String(e))}finally{pending.current=false;setBusy(false)}
   }
   return <section className="arduino-debugger" style={{border:'1px solid #40566d',borderRadius:6,padding:12,marginTop:12}}>
-    <h3>AI Engineering Copilot · V0.16c</h3>
+    <h3>AI Engineering Copilot · V1.0 RC4</h3>
     <p>Analyze a captured sketch, compiler log and available circuit snapshot; distinguish hardware and software evidence. Results are suggestions, not verified repairs. Pause the simulator for a stable snapshot.</p>
     <textarea aria-label="Debugger question" rows={3} maxLength={2000} value={question} onChange={e=>setQuestion(e.target.value)} style={{width:'100%',boxSizing:'border-box'}}/>
     <label style={{display:'flex',alignItems:'flex-start',gap:8,margin:'8px 0',textAlign:'left'}}><input style={{width:16,height:16,flex:'0 0 16px',margin:'2px 0 0',appearance:'auto'}} type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/><span>Allow sending sketch, diagnostics, question and circuit snapshot to Gemini. Remove secrets first.</span></label>
