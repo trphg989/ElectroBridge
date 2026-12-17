@@ -1,0 +1,10 @@
+directories:
+  data: /opt/arduino/data
+  downloads: /work/downloads
+  user: /work/user
+build_cache:
+  path: /work/cache
+metrics:
+  enabled: false
+updater:
+  enable_notification: false

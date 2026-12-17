@@ -1,0 +1,4 @@
+*
+!Dockerfile
+!arduino-cli.yaml
+!worker.py
