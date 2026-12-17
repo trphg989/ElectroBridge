@@ -118,7 +118,7 @@ export default function App() {
         <div hidden={activeModule !== 'alternatives'}>
           {opened.has('alternatives') && <Suspense fallback={<ModuleLoading />}><ComponentAlternatives key={comparison.revision} initialOriginal={comparison.original} /></Suspense>}
         </div>
-        <div hidden={activeModule !== 'virtual-lab'}>{opened.has('virtual-lab') && <Suspense fallback={<ModuleLoading />}><VirtualLab /></Suspense>}</div>
+        <div hidden={activeModule !== 'virtual-lab'}>{opened.has('virtual-lab') && <Suspense fallback={<ModuleLoading />}><VirtualLab active={activeModule === 'virtual-lab'} /></Suspense>}</div>
       <div hidden={activeModule !== 'arduino-lab'}>{opened.has('arduino-lab') && <Suspense fallback={<ModuleLoading />}><ArduinoLab active={activeModule === 'arduino-lab'} /></Suspense>}</div>
       </main>
       <footer className="footer">
