@@ -35,3 +35,13 @@
 .vl .arduino-circuit-panel .mcu-low { color: #cbd5e1; }
 .vl .mcu-pin-mapping th, .vl .mcu-pin-mapping td { padding: 4px 5px; }
 .vl .ei-instant summary { cursor: pointer; font-size: 13px; padding: 6px 0; }
+.vl .mcu-protection-trip {border:1px solid #ef4444;border-radius:6px;padding:10px;margin:10px 0;font-size:13px;}
+.vl .mcu-protection-trip h3,.vl .mcu-trip-critical strong {color:#fca5a5;}
+.vl .mcu-trip-warning strong {color:#fbbf24;}
+.vl .mcu-trip-critical,.vl .mcu-trip-warning {border-top:1px solid #40566d;padding:8px 0;}
+.vl .mcu-rc-figure{margin:10px 0;background:#101e30;border:1px solid #40566d;border-radius:6px;padding:8px}
+.vl .mcu-rc-figure figcaption{font-size:12px;color:#c4dbef}
+.vl .mcu-rc-figure svg{display:block;width:100%;height:auto;background:none;aspect-ratio:auto;border:none;touch-action:auto}
+
+.vl .mcu-live-critical {color:#f87171;font-weight:600;}
+.vl .mcu-live-warning {color:#fb923c;}

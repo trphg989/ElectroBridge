@@ -1,0 +1,25 @@
+/* Scoped to debugger in both standalone and coupled labs. */
+.arduino-debugger {font-size:14px;line-height:1.6;color:#e2e8f0;min-width:0;}
+.arduino-debugger h3 {font-size:17px;margin:0 0 8px;color:#7dd3fc;}
+.arduino-debugger h4 {font-size:14px;margin:14px 0 6px;color:#bae6fd;}
+.arduino-debugger p {font-size:13px;line-height:1.65;margin:6px 0;overflow-wrap:anywhere;}
+.arduino-debugger ol {padding-left:24px;margin:8px 0;}
+.arduino-debugger li {margin:5px 0;}
+.arduino-debugger textarea {font-family:inherit; font-size:14px;line-height:1.55;background:#111d2c;color:#e2e8f0;border:1px solid #52677d;border-radius:6px;padding:10px;resize:vertical;min-height:80px;}
+.arduino-debugger .arduino-controls {gap:8px;margin:10px 0;}
+.arduino-debugger .arduino-controls button {background:#20374d;color:#e2e8f0;border:1px solid #53718e;border-radius:6px;padding:9px 14px;font-size:13px;}
+.arduino-debugger .arduino-controls button:hover:not(:disabled) {background:#2c4961;}
+.arduino-debugger button:focus-visible {outline:2px solid #7dd3fc;outline-offset:2px;}
+.arduino-debugger pre {font:13px/1.65 Consolas,'Courier New',monospace;min-height:140px;max-height:360px;overflow:auto;border:1px solid #40566d;border-radius:6px;}
+.arduino-debugger .debugger-attempts:empty {display:none;}
+
+.arduino-debugger .copilot-report {border-top:1px solid #40566d;margin-top:12px;padding-top:8px;}
+.arduino-debugger .copilot-report ul {padding-left:24px;}
+
+.arduino-debugger .copilot-critical {color:#f87171;font-weight:600;}
+.arduino-debugger .copilot-warning {color:#fb923c;}
+.arduino-debugger .copilot-success {color:#4ade80;font-weight:600;}
+.arduino-debugger .copilot-counts {display:flex;flex-wrap:wrap;gap:12px;margin:8px 0;}
+
+.arduino-debugger .copilot-warning p {color:inherit;}
+.arduino-debugger .copilot-counts .copilot-success {color:#4ade80;}

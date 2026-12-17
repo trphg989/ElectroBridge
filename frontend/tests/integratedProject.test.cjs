@@ -1,0 +1,10 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const ts=require('typescript');const Module=require('node:module');
+const old=Module._extensions['.ts'];Module._extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,file);
+const {encode,decodeProject,encodeProject}=require('../src/workspaceProject.ts');const {getSketch,setSketch,subscribeSketch,validateSketch}=require('../src/sharedSketch.ts');
+if(old)Module._extensions['.ts']=old;else delete Module._extensions['.ts'];
+const design={parts:[{id:1,kind:41,x:100,y:200,rotation:0,value:'ATmega328P'}],wires:[],junctions:[]};
+test('project preserves schematic and full sketch',()=>{const sketch='void setup() {}\nvoid loop() {}\n';assert.deepEqual(decodeProject(encodeProject(design,sketch)),{design,sketch})});
+test('legacy schematic does not replace shared code',()=>assert.deepEqual(decodeProject(encode(design)),{design,sketch:null}));
+test('reject invalid board, missing sketch, oversized sketch and invalid schematic',()=>{const p=JSON.parse(encodeProject(design,'abc'));for(const q of [{...p,arduino:{board:'esp32',source:'abc'}},{...p,arduino:{board:'uno'}},{...p,arduino:{board:'uno',source:'x'.repeat(32001)}},{...p,schematic:{...p.schematic,parts:[{id:1,kind:-1}]}}])assert.throws(()=>decodeProject(JSON.stringify(q)))});
+test('shared draft notifies both subscribers, no duplicate events, unsubscribes',()=>{const initial=getSketch();let a=0,b=0;const ua=subscribeSketch(()=>a++),ub=subscribeSketch(()=>b++);setSketch('test sketch');setSketch('test sketch');assert.equal(getSketch(),'test sketch');assert.deepEqual([a,b],[1,1]);ua();setSketch(initial);assert.deepEqual([a,b],[1,2]);ub()});
+test('empty draft permitted, malformed draft rejected',()=>{assert.equal(validateSketch(''),'');assert.throws(()=>validateSketch(null));assert.throws(()=>validateSketch('x'.repeat(32001)))});

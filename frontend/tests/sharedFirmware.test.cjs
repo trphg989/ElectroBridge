@@ -1,0 +1,8 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const ts=require('typescript');const Module=require('node:module');
+const old=Module._extensions['.ts'];Module._extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,file);
+const {setSketch,getSketch}=require('../src/sharedSketch.ts');const {getSharedFirmware,publishFirmware,subscribeFirmware}=require('../src/sharedFirmware.ts');const {BLINK_HEX}=require('../src/arduinoHex.ts');
+if(old)Module._extensions['.ts']=old;else delete Module._extensions['.ts'];
+test('valid compiled artifact is visible to both labs and immutable',()=>{setSketch('a');let n=0;const off=subscribeFirmware(()=>n++);publishFirmware('a',BLINK_HEX);assert.deepEqual(getSharedFirmware(),{source:'a',hex:BLINK_HEX,board:'uno'});assert.ok(Object.isFrozen(getSharedFirmware()));assert.equal(n,1);off()});
+test('editing source invalidates artifact even if draft is restored',()=>{setSketch('b');publishFirmware('b',BLINK_HEX);setSketch('c');assert.equal(getSharedFirmware(),null);setSketch('b');assert.equal(getSharedFirmware(),null)});
+test('stale compilation is rejected',()=>{setSketch('d');assert.throws(()=>publishFirmware('old',BLINK_HEX));assert.equal(getSharedFirmware(),null)});
+test('invalid or oversized HEX is rejected',()=>{assert.throws(()=>publishFirmware(getSketch(),'invalid'));assert.throws(()=>publishFirmware(getSketch(),'x'.repeat(500001)));assert.equal(getSharedFirmware(),null)});

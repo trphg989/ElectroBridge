@@ -1,3 +1,4 @@
+import { parseCapacitance, capacitorKind } from './arduinoRc'
 import { parsePotentiometer, potentiometerKind } from './arduinoPotentiometer'
 import {arduinoUnoKind,unoConnections,unoGroundError} from './arduinoCircuitPins'
 import {library,analogModels,semiconductorModels,isDigitalKind,digitalInputKind,modelStatus} from './virtualLabLibrary'
@@ -9,7 +10,7 @@ import type {SpiceResult} from './spiceMeasurements'
 export type Engine='dc'|'spice'|'digital'|'mcu'
 export function selectEngine(engine:Engine|'auto', kinds:number[], needsSpice:boolean):Engine {return engine!=='auto'?engine:kinds.includes(arduinoUnoKind)?'mcu':kinds.some(isDigitalKind)?'digital':needsSpice?'spice':'dc'}
 export type Finding={code:string;severity:'error'|'warning'|'info';title:string;evidence:string;repair:string;partId?:number}
-export type Evidence={dc?:DCResult;digital?:DigitalResult;spice?:SpiceResult;error?:string;mcu?:{result:DCResult;driverIds:Record<number,string>}}
+export type Evidence={dc?:DCResult;digital?:DigitalResult;spice?:SpiceResult;error?:string;protection?:Finding[];mcu?:{result:DCResult;driverIds:Record<number,string>;protection?:Finding[]}}
 export function inspect(d:Design,engine:Engine,e:Evidence={}):Finding[]{
  const f:Finding[]=[]
  const add=(code:string,severity:Finding['severity'],title:string,evidence:string,repair:string,partId?:number)=>f.push({code,severity,title,evidence,repair,...(partId===undefined?{}:{partId})})
@@ -41,7 +42,7 @@ export function inspect(d:Design,engine:Engine,e:Evidence={}):Finding[]{
  }
  for(const p of d.parts){
   const def=library[p.kind],id=label(p),net=(i:number)=>root(key(p.id,i))
-  const supported=engine==='mcu'?[arduinoUnoKind,1,2,5,6,7,potentiometerKind].includes(p.kind):engine==='digital'?isDigitalKind(p.kind):engine==='dc'?dcKinds.has(p.kind):[0,1,2,3,4,5,16].includes(p.kind)||!!semiconductorModels[p.kind]||!!analogModels[p.kind]
+  const supported=engine==='mcu'?[arduinoUnoKind,1,2,5,6,7,potentiometerKind,capacitorKind].includes(p.kind):engine==='digital'?isDigitalKind(p.kind):engine==='dc'?dcKinds.has(p.kind):[0,1,2,3,4,5,16].includes(p.kind)||!!semiconductorModels[p.kind]||!!analogModels[p.kind]
   if(!supported)add('unsupported','error','Unsupported model',`${id} ${def.name}: ${modelStatus(p.kind)}.`,`Choose a compatible engine or remove/replace ${id}.`,p.id)
   if(!(engine==='mcu'&&p.kind===arduinoUnoKind))def.pins.forEach((pin,i)=>{
    const optional=analogModels[p.kind]?.optional?.includes(pin.name)
@@ -50,6 +51,7 @@ export function inspect(d:Design,engine:Engine,e:Evidence={}):Finding[]{
   })
   if([0,2,3,4,5,6,7,16,17,18,19,20].includes(p.kind)&&net(0)===net(1))add('shorted',p.kind===0||p.kind===16?'error':'warning','Both terminals on the same net',`${id} terminals are electrically joined.`,`Remove the unintended bypass or short; verify the connection.`,p.id)
   if(p.kind===0||p.kind===2){try{const n=quantity(p.value,p.kind===0?'V':'Ω');if(p.kind===2&&n<=0)throw Error('Resistance must be positive')}catch{add('invalid-value','error','Invalid component value',`${id}: ${p.value}`,p.kind===2?'Enter a positive resistance, e.g. 1 kΩ.':'Enter a valid voltage, e.g. 5 V.',p.id)}}
+  if(engine==='mcu'&&p.kind===capacitorKind){try{parseCapacitance(p.value)}catch{add('invalid-cap','error','Invalid capacitance',`${id}: ${p.value}`,'Enter a positive capacitance, e.g. 100 uF.',p.id)}}
   if(engine==='mcu'&&p.kind===potentiometerKind){try{parsePotentiometer(p.value)}catch{add('invalid-pot','error','Invalid potentiometer',`${id}: ${p.value}`,'Use a positive resistance and 0–100% position.',p.id)}}
   if(p.kind===5&&!/^(open|closed)$/i.test(p.value.trim()))add('invalid-switch','error','Invalid switch state',`${id}: ${p.value}`,'Set Open or Closed.',p.id)
   if(p.kind===digitalInputKind&&!/^[01]$/.test(p.value.trim()))add('invalid-logic','error','Invalid logic input',`${id}: ${p.value}`,'Set Logic Input to 0 or 1.',p.id)
@@ -58,11 +60,13 @@ export function inspect(d:Design,engine:Engine,e:Evidence={}):Finding[]{
  if(engine==='mcu'&&e.mcu){
   for(const issue of e.mcu.result.issues)add('mcu-solver',issue.severity==='error'?'error':'warning','GPIO solver diagnostic',issue.message,'Check circuit connections and model limits.',d.parts.find(p=>label(p)===issue.component_id)?.id)
   const uno=d.parts.find(p=>p.kind===arduinoUnoKind)
-  for(const [gpio,id] of Object.entries(e.mcu.driverIds)){
+  if(e.mcu.protection)f.push(...e.mcu.protection)
+  else for(const [gpio,id] of Object.entries(e.mcu.driverIds)){
    const current=e.mcu.result.component_results.find(r=>r.component_id===id)?.current
    if(current!=null&&Math.abs(current)>.02)add('mcu-current','warning','GPIO driver exceeds 20 mA',`GPIO ${gpio}: ${(Math.abs(current)*1000).toFixed(3)} mA in the educational model.`, 'Stop and check the load and series resistance. No protection model.',uno?.id)
   }
  }
+ if(engine==='mcu'&&e.protection)f.push(...e.protection)
  if(e.error)add('solver-error','error','Simulation did not complete',e.error,'Resolve the reported issue and rerun the selected engine.')
  if(e.digital){
   for(const p of d.parts.filter(p=>p.kind===39||p.kind===40)){
@@ -91,6 +95,7 @@ export function inspect(d:Design,engine:Engine,e:Evidence={}):Finding[]{
  return f
 }
 export function evidenceSummary(e:Evidence):string{
+ if(e.protection?.length)return 'Electrical protection stopped simulation. Fault evidence: '+e.protection.map(f=>`${f.title}: ${f.evidence}`).join('; ')
  if(e.error)return 'Simulation error: '+e.error
  if(e.mcu)return `Arduino GPIO sampled operating point: ${e.mcu.result.success?'solved':'not solved'}. Educational USB 5 V / 25 ohm / 30 kohm model; not continuous-time or safety certification. Components (V, A): ${e.mcu.result.component_results.map(r=>`${r.component_id} [${r.voltage??'unavailable'}, ${r.current??'unavailable'}]`).join('; ')}.`
  if(e.digital)return `Digital result: ${e.digital.probes.map(p=>`P${p.id}=${p.value}`).join(', ')||'no probes'}`

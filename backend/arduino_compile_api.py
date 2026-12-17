@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
+from arduino_log_privacy import sanitize_diagnostics
 
 router = APIRouter(prefix='/api/arduino', tags=['Arduino Compiler'])
 BOARD = 'arduino:avr:uno'
@@ -63,7 +64,8 @@ def compile_sketch(source: str):
             with log_path.open('rb') as log:
                 if log_path.stat().st_size > 24000:
                     log.seek(-24000, 2)
-                diagnostics = log.read().decode('utf-8', errors='replace').replace(str(root), '<build>')
+                diagnostics = log.read().decode('utf-8', errors='replace')
+            diagnostics = sanitize_diagnostics(diagnostics)
             if result.returncode != 0:
                 return {'success': False, 'hex': None, 'diagnostics': diagnostics or 'Compilation failed.'}
             firmware = output / 'Sketch.ino.hex'
@@ -78,3 +80,11 @@ def compile_sketch(source: str):
 def compile_endpoint(sketch: SketchRequest, request: Request):
     local_only(request)
     return compile_sketch(sketch.source)
+
+
+from arduino_debugger import DebugRequest, debug
+
+@router.post('/debug')
+def debug_endpoint(payload: DebugRequest, request: Request):
+    local_only(request)
+    return debug(payload)

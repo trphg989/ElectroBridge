@@ -30,7 +30,7 @@ const block = (name:string,category:string,prefix:string,left:string[],right:str
 const boardNote='Selected functional header signals only, not a complete physical pinout. No firmware or electrical simulation.'
 const range=(prefix:string,n:number)=>Array.from({length:n},(_,i)=>prefix+i)
 const extra:PartDefinition[]=[
- block('Potentiometer','Passive','RV',['1','W'],['2'],'10 kΩ'),
+ block('Potentiometer','Passive','RV',['1','W'],['2'],'10 kΩ','Adjustable resistive divider in Arduino MCU mode; verify manufacturer pinout.'),
  block('Transformer','Passive','T',['P1','P2'],['S1','S2']),
  block('AC source','Sources','V',['+'],['−'],'1 V AC','Ideal sinusoidal source for SPICE analysis'),
  block('1N4007','Diodes','D',['A'],['K']),block('1N4148','Diodes','D',['A'],['K']),block('Zener diode','Diodes','D',['A'],['K']),block('Schottky diode','Diodes','D',['A'],['K']),
@@ -82,7 +82,7 @@ export const analogModels: Record<number,{kind:'U';model:string;order:string[];o
  33:{kind:'U',model:'lm317',order:['IN','ADJ','OUT']}
 }
 for(const [index,spec] of Object.entries(analogModels)) library[Number(index)].note=`Educational ${spec.model} behavioral SPICE model; functional pins, not a manufacturer model. Supply current, thermal limits and protection are not modeled accurately.${spec.optional?' Leave OFFSET pins unconnected.':''}${spec.model==='lm393'?' External pull-up required.':''}`
-export function modelStatus(kind:number){return isDigitalKind(kind)?"Digital logic model":[0,1,2,5].includes(kind)?'Live DC + SPICE':[6,7].includes(kind)?'Live DC + educational SPICE':(semiconductorModels[kind]||analogModels[kind])?'SPICE educational model':[3,4,16].includes(kind)?'SPICE ready':'Schematic only'}
+export function modelStatus(kind:number){return isDigitalKind(kind)?"Digital logic model":[0,1,2,5].includes(kind)?'Live DC + SPICE':[6,7].includes(kind)?'Live DC + educational SPICE':(semiconductorModels[kind]||analogModels[kind])?'SPICE educational model':kind===3?'SPICE + Arduino RC':kind===14?'Arduino MCU divider':[4,16].includes(kind)?'SPICE ready':'Schematic only'}
 export function matchesComponent(d:PartDefinition,query:string){return query.trim().toLowerCase().split(/\s+/).every(word=>`${d.name} ${d.category} ${d.value}`.toLowerCase().includes(word))}
 // Append only: existing project kind indices remain stable.
 export const digitalModels:Record<number,string>={34:'NAND',35:'AND',36:'OR',37:'XOR',38:'NOT'}

@@ -1,3 +1,4 @@
+import { validateSketch } from './sharedSketch'
 import { library, symbolBounds } from './virtualLabLibrary'
 import type { Wire, Endpoint } from './junctionGeometry'
 import type { Point } from './wireGeometry'
@@ -21,3 +22,13 @@ export function decode(text:string):Design {
 }
 export function fitView(d:Design):View{const pts=[...d.parts.flatMap(p=>{const b=symbolBounds(p.kind),r=Math.max(100,b.w+25,b.h+25);return [{x:p.x-r,y:p.y-r},{x:p.x+r,y:p.y+r}]}),...d.junctions,...d.wires.flatMap(w=>w.points)];if(!pts.length)return defaultView;const minX=Math.min(...pts.map(p=>p.x))-25,maxX=Math.max(...pts.map(p=>p.x))+25,minY=Math.min(...pts.map(p=>p.y))-25,maxY=Math.max(...pts.map(p=>p.y))+25;const zoom=Math.min(2,800/(maxX-minX),500/(maxY-minY));return {zoom,x:(minX+maxX-800/zoom)/2,y:(minY+maxY-500/zoom)/2}}
 export function zoomView(v:View,factor:number):View{const zoom=Math.max(.05,Math.min(4,v.zoom*factor));return {zoom,x:v.x+400/v.zoom-400/zoom,y:v.y+250/v.zoom-250/zoom}}
+
+// Version 2 is an explicit bundle; legacy v1 schematic import remains supported.
+export function encodeProject(design:Design, sketch:string){return JSON.stringify({format:'electrobridge-project',version:2,schematic:JSON.parse(encode(design)),arduino:{board:'uno',source:validateSketch(sketch)}},null,2)}
+export function decodeProject(text:string):{design:Design;sketch:string|null}{
+ if(text.length>2000000)throw Error('Project exceeds size limit.')
+ const value=JSON.parse(text)
+ if(value?.format==='electrobridge-schematic')return {design:decode(text),sketch:null}
+ if(value?.format!=='electrobridge-project'||value.version!==2||value.arduino?.board!=='uno'||!value.schematic)throw Error('Invalid or unsupported project file.')
+ return {design:decode(JSON.stringify(value.schematic)),sketch:validateSketch(value.arduino.source)}
+}

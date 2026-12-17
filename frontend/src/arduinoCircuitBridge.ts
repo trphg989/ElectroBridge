@@ -1,3 +1,4 @@
+import { capacitorKind, capacitorCompanion, type CapacitorMapping } from './arduinoRc'
 import { potentiometerKind, parsePotentiometer } from './arduinoPotentiometer'
 import { wireCurrents, wireVoltages } from './virtualLabFlow'
 import { arduinoUnoKind, unoConnections, unoGroundError } from './arduinoCircuitPins'
@@ -10,16 +11,18 @@ export type GpioSnapshot = { state: number; level: boolean }[]
 export const OUTPUT_OHMS = 25
 export const PULLUP_OHMS = 30000
 const key = (e: Endpoint) => `${e.id}:${e.pin}`
-export function buildGpioCircuit(parts: LabPart[], wires: Wire[], junctions: {id:number}[], pins: GpioSnapshot) {
+export function buildGpioCircuit(parts: LabPart[], wires: Wire[], junctions: {id:number}[], pins: GpioSnapshot, rc?:{dt:number; voltages:Record<number,number>}) {
   const boards = parts.filter(p => p.kind === arduinoUnoKind)
   if (boards.length !== 1) throw Error('GPIO bridge requires exactly one Uno.')
   if (pins.length !== 20 || pins.some(p => ![0,1,2,3].includes(p.state) || typeof p.level !== 'boolean')) throw Error('Invalid GPIO snapshot.')
   const uno = boards[0], connections = unoConnections(uno, wires)
   const groundError = unoGroundError(uno, parts, wires)
   if (groundError) throw Error(groundError)
-  if (parts.some(p => ![arduinoUnoKind,1,2,5,6,7,potentiometerKind].includes(p.kind))) throw Error('GPIO bridge supports only USB-powered resistors, switches, diodes, LEDs, potentiometers and ground.')
+  if (parts.some(p => ![arduinoUnoKind,1,2,5,6,7,potentiometerKind,...(rc?[capacitorKind]:[])].includes(p.kind))) throw Error('GPIO bridge supports only USB-powered resistors, switches, diodes, LEDs, potentiometers, ground and capacitors in RC mode.')
   if (connections.some(p => p.connected && p.gpio === null && !['5V','GND'].includes(p.name))) throw Error('Only 5V, GND and GPIO headers are supported.')
-  const expanded = parts.filter(p=>p.id!==uno.id&&p.kind!==potentiometerKind).map(p=>({...p}))
+  const capacitors=parts.filter(p=>p.kind===capacitorKind)
+  if(capacitors.length>4)throw Error('RC mode supports up to four capacitors.')
+  const expanded = parts.filter(p=>p.id!==uno.id&&p.kind!==potentiometerKind&&p.kind!==capacitorKind).map(p=>({...p}))
   const joins = junctions.map(j=>({...j})), links: Wire[] = []
   let next = Math.max(0,...parts.map(p=>p.id))+1
   let nextJ = Math.min(0,...junctions.map(j=>j.id))-1
@@ -49,7 +52,17 @@ export function buildGpioCircuit(parts: LabPart[], wires: Wire[], junctions: {id
     potTerminals.set(`${p.id}:0`,{id:lo,pin:0});potTerminals.set(`${p.id}:1`,wiper);potTerminals.set(`${p.id}:2`,{id:hi,pin:1})
     potLabels[`R${lo}`]=`RV${p.id}.1-W`;potLabels[`R${hi}`]=`RV${p.id}.W-2`
   }
-  const translate=(e:Endpoint)=>{if(e.id!==uno.id)return potTerminals.get(key(e))??e;const target=mapped.get(e.pin);if(!target)throw Error('Unsupported Uno terminal.');return target}
+  const capTerminals=new Map<string,Endpoint>(), capPending:{id:number;resistor:number;source:number;previous:number;capacitance:number;dt:number}[]=[]
+  for(const p of capacitors){
+    if(!rc)throw Error('Capacitors require RC transient mode.')
+    for(let i=0;i<2;i++)if(!wires.some(w=>key(w.a)===`${p.id}:${i}`||key(w.b)===`${p.id}:${i}`))throw Error(`C${p.id}: connect both terminals.`)
+    const {resistance,capacitance,previous}=capacitorCompanion(p.value,rc.voltages[p.id]??0,rc.dt)
+    const resistor=part(2,`${resistance} Ω`),source=part(0,`${previous} V`)
+    connect({id:resistor,pin:1},{id:source,pin:0})
+    capTerminals.set(`${p.id}:0`,{id:resistor,pin:0});capTerminals.set(`${p.id}:1`,{id:source,pin:1})
+    capPending.push({id:p.id,resistor,source,previous,capacitance,dt:rc.dt})
+  }
+  const translate=(e:Endpoint)=>{if(e.id!==uno.id)return potTerminals.get(key(e))??capTerminals.get(key(e))??e;const target=mapped.get(e.pin);if(!target)throw Error('Unsupported Uno terminal.');return target}
   for(const w of wires)connect(translate(w.a),translate(w.b))
   const {circuit,pinNodes}=buildNetlist(expanded,links,joins)
   // Resolve synthetic junctions through wires to solver nodes; no geometric crossings.
@@ -67,7 +80,8 @@ export function buildGpioCircuit(parts: LabPart[], wires: Wire[], junctions: {id
     currents:wireCurrents(expanded,links,result,pinNodes).slice(originalOffset),
     voltages:wireVoltages(links,pinNodes,result).slice(originalOffset),
   })
-  return {circuit,gpioNodes,driverIds,canvasValues,potLabels}
+  const capMappings:CapacitorMapping[]=capPending.map(c=>({id:c.id,resistor:`R${c.resistor}`,source:`V${c.source}`,nodes:[pinNodes[`${c.resistor}:0`],pinNodes[`${c.source}:1`]],previous:c.previous,capacitance:c.capacitance,dt:c.dt}))
+  return {circuit,gpioNodes,driverIds,canvasValues,potLabels,capMappings}
 }
 
 // Conservative digital thresholds. Mid-band on analog headers uses a documented LOW fallback; ordinary D pins reject it.

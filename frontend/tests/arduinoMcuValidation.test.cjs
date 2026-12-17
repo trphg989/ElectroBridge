@@ -8,7 +8,7 @@ const has=(d,code)=>assert.ok(inspect(d,'mcu').some(x=>x.code===code));
 test('automatic chooses Arduino and explicit engines remain selectable',()=>{assert.equal(selectEngine('auto',[41,2],false),'mcu');assert.equal(selectEngine('auto',[41,3],true),'mcu');assert.equal(selectEngine('dc',[41],false),'dc');assert.equal(selectEngine('auto',[0,2],false),'dc');assert.equal(selectEngine('auto',[0,3],true),'spice')});
 test('healthy USB Blink has no static findings; DC still rejects Uno',()=>{assert.deepEqual(inspect(design(),'mcu'),[]);assert.ok(inspect(design(),'dc').some(x=>x.code==='unsupported'));assert.ok(inspect(design(),'dc').some(x=>x.code==='source'))});
 test('missing GND connection is not hidden',()=>{const d=design();d.wires.pop();has(d,'mcu-ground')});
-test('unsupported header and component remain errors',()=>{const d=design();d.wires.push(wire(1,1,4,0));has(d,'mcu-header');d.parts.push({id:8,kind:3,value:'1 uF'});has(d,'unsupported')});
+test('unsupported header and component remain errors',()=>{const d=design();d.wires.push(wire(1,1,4,0));has(d,'mcu-header');d.parts.push({id:8,kind:4,value:'1 mH'});has(d,'unsupported')});
 test('two boards are rejected',()=>{const d=design();d.parts.push({id:8,kind:41,value:'Uno'});has(d,'mcu-count')});
 test('direct USB rail short is detected',()=>{const d=design();d.wires.push(wire(1,0,4,0));has(d,'mcu-rail-short')});
 test('ordinary unwired components remain warnings',()=>{const d=design();d.wires.splice(1,1);has(d,'unwired')});
@@ -17,3 +17,5 @@ test('GND wired to a dangling junction is an error',()=>{const d=design();d.junc
 test('missing Ground symbol is an error even with a wired GND',()=>{const d=design();d.parts.pop();d.junctions.push({id:-1});d.wires=d.wires.filter(w=>w.b.id!==4);d.wires.push(wire(1,2,-1,0),wire(3,1,-1,0));has(d,'mcu-ground')});
 test('GND connected through multiple junctions is valid',()=>{const d=design();d.junctions.push({id:-1},{id:-2});d.wires.pop();d.wires.push(wire(1,2,-1,0),wire(-1,0,-2,0),wire(-2,0,4,0));assert.deepEqual(inspect(d,'mcu'),[])});
 test('GND through a resistor is not a wire reference',()=>{const d=design();d.wires.pop();d.parts.push({id:8,kind:2,value:'1 kΩ'});d.wires.push(wire(1,2,8,0),wire(8,1,4,0));has(d,'mcu-ground')});
+
+test('structured protection trip preserves exact title repair and component',()=>{const d=design(),protection=[{code:'mcu-current',severity:'error',title:'Critical GPIO overcurrent',evidence:'D9: 53.763 mA',repair:'Increase resistance',partId:1},{code:'mcu-led-direct',severity:'warning',title:'LED without series current limiter',evidence:'D3',repair:'Add resistor',partId:3}];assert.deepEqual(inspect(d,'mcu',{protection}),protection);assert.match(evidenceSummary({protection}),/53.763 mA/);assert.ok(!inspect(d,'dc',{protection}).some(f=>f.code==='mcu-current'));});

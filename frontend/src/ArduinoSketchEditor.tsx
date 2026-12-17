@@ -1,18 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { UIEvent } from 'react'
 import './ArduinoSketchEditor.css'
+import ArduinoDebugger from './ArduinoDebugger'
+import { getSharedFirmware, publishFirmware, subscribeFirmware } from './sharedFirmware'
+import { BLINK, getSketch, setSketch, subscribeSketch } from './sharedSketch'
 
-const BLINK = `void setup() {
-  pinMode(LED_BUILTIN, OUTPUT);
-}
-
-void loop() {
-  digitalWrite(LED_BUILTIN, HIGH);
-  delay(1000);
-  digitalWrite(LED_BUILTIN, LOW);
-  delay(1000);
-}
-`
 const INPUT = `void setup() {
   pinMode(2, INPUT);
   pinMode(LED_BUILTIN, OUTPUT);
@@ -74,10 +66,15 @@ function highlight(source:string){
  return source.split(TOKENS).map((s,i)=>i%2===0?s:<span key={i} className={s.startsWith('//')||s.startsWith('/*')?'cpp-comment':s.startsWith('"')||s.startsWith("'")?'cpp-string':/^\d/.test(s)?'cpp-number':'cpp-keyword'}>{s}</span>)
 }
 interface CompileResult {success:boolean;hex:string|null;diagnostics:string}
-export default function ArduinoSketchEditor({onCompiled, onStart, onFinish, disabled}:{onCompiled:(hex:string,run:boolean)=>void;onStart:()=>void;onFinish:()=>void;disabled:boolean}){
- const [source,setSource]=useState(BLINK),[busy,setBusy]=useState(false),[log,setLog]=useState(''),[result,setResult]=useState<'idle'|'ok'|'error'>('idle')
+export default function ArduinoSketchEditor({onCompiled, onStart, onFinish, disabled, debugContext}:{onCompiled:(hex:string,run:boolean)=>void;onStart:()=>void;onFinish:()=>void;disabled:boolean;debugContext?:object}){
+ const source=useSyncExternalStore(subscribeSketch,getSketch)
+ const shared=useSyncExternalStore(subscribeFirmware,getSharedFirmware)
+ const [busy,setBusy]=useState(false),[log,setLog]=useState(''),[result,setResult]=useState<'idle'|'ok'|'error'>('idle')
  const codeRef=useRef<HTMLPreElement>(null),gutter=useRef<HTMLPreElement>(null),inFlight=useRef(false)
- function update(text:string){setSource(text);setResult('idle');setLog('')}
+ const effectiveResult=result==='idle'&&shared?.source===source?'ok':result
+ const [repairBackup,setRepairBackup]=useState<{before:string;after:string}|null>(null)
+ useEffect(()=>subscribeSketch(()=>{setResult('idle');setLog('')}),[])
+ function update(text:string){setSketch(text);setResult('idle');setLog('')}
  function sync(e:UIEvent<HTMLTextAreaElement>){const t=e.currentTarget;if(codeRef.current){codeRef.current.scrollTop=t.scrollTop;codeRef.current.scrollLeft=t.scrollLeft}if(gutter.current)gutter.current.scrollTop=t.scrollTop}
  async function compile(run:boolean){
   if(inFlight.current||disabled)return;inFlight.current=true;setBusy(true);setResult('idle');setLog('Compiling for Arduino Uno…');onStart()
@@ -86,15 +83,24 @@ export default function ArduinoSketchEditor({onCompiled, onStart, onFinish, disa
    const data=await response.json()
    if(!response.ok)throw new Error(typeof data.detail==='string'?data.detail:`Compiler API HTTP ${response.status}`)
    const output=data as CompileResult
+   if(getSketch()!==source){setResult('idle');setLog('Sketch changed during compilation. Compile again.');return}
    if(!output.success||!output.hex){setResult('error');setLog(output.diagnostics||'Compilation failed.');return}
-   onCompiled(output.hex,run);setResult('ok');setLog(output.diagnostics||'Compilation succeeded.')
+   onCompiled(output.hex,run);publishFirmware(source,output.hex);setResult('ok');setLog(output.diagnostics||'Compilation succeeded.')
   }catch(e){setResult('error');setLog(String(e))}finally{inFlight.current=false;setBusy(false);onFinish()}
  }
+ function loadShared(){
+  if(inFlight.current||disabled)return
+  const artifact=getSharedFirmware()
+  if(!artifact||artifact.source!==getSketch())return
+  try{onCompiled(artifact.hex,false);setResult('ok');setLog('Shared compiled firmware loaded. Local simulation reset; not running.')}
+  catch(e){setResult('error');setLog(String(e))}
+ }
  function download(){const url=URL.createObjectURL(new Blob([source],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='Sketch.ino';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
- return <article className="arduino-sketch"><h2>Arduino C++ Sketch</h2><p>Local compiler · Uno R3 · Trusted sketches only. Compile does not upload to hardware.</p>
+ return <article className="arduino-sketch"><h2>Arduino C++ Sketch</h2><p>Local compiler · Uno R3 · Shared source between both labs, saved in this browser. Remove secrets before exporting or sharing. Compile once, then explicitly load the shared firmware in either lab. Loading resets the local simulator without running. CPU, GPIO and capacitor state are independent; source edits invalidate the shared artifact. Trusted sketches only. Compile does not upload to hardware.</p>
  <div className="arduino-controls"><button disabled={busy} onClick={()=>update(BLINK)}>C++ Blink</button><button disabled={busy} onClick={()=>update(INPUT)}>C++ Digital Input</button><button disabled={busy} onClick={()=>update(PWM)}>C++ PWM D9</button><button disabled={busy} onClick={()=>update(PULLUP)}>C++ Pull-up Button</button><button disabled={busy} onClick={()=>update(ANALOG)}>C++ ADC to PWM</button><button disabled={busy} onClick={()=>update(SERIAL)}>C++ Serial ADC</button><button disabled={busy} onClick={()=>update(ECHO)}>C++ Serial Echo</button><label>Import .ino <input disabled={busy} type="file" accept=".ino" onChange={async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;try{if(file.size>128000)throw new Error('Sketch too large');const text=await file.text();if(text.length>32000)throw new Error('Sketch too large');if(!inFlight.current)update(text)}catch(err){setResult('error');setLog(String(err))}}}/></label><button onClick={download}>Export .ino</button></div>
  <div className="cpp-editor"><pre ref={gutter} className="cpp-gutter" aria-hidden="true">{source.split('\n').map((_,i)=>i+1).join('\n')}</pre><div className="cpp-code"><pre ref={codeRef} aria-hidden="true">{highlight(source)}{'\n'}</pre><textarea aria-label="Arduino C++ source" wrap="off" spellCheck={false} autoCapitalize="off" autoCorrect="off" value={source} disabled={busy} maxLength={32000} onScroll={sync} onChange={e=>update(e.target.value)}/></div></div>
- <div className="arduino-controls"><button disabled={busy||disabled||!source.trim()} onClick={()=>void compile(false)}>Compile</button><button disabled={busy||disabled||!source.trim()} onClick={()=>void compile(true)}>Compile &amp; Run</button></div>
- <p role="status">{busy?'Compiling…':result==='ok'?'Compiled successfully':result==='error'?'Compilation failed':'Compile to load the current sketch.'}</p>{log&&<pre role={result==='error'?'alert':undefined} className={`cpp-console ${result==='error'?'arduino-error':''}`}>{log}</pre>}
+ <div className="arduino-controls"><button disabled={busy||disabled||!source.trim()} onClick={()=>void compile(false)}>Compile</button><button disabled={busy||disabled||!source.trim()} onClick={()=>void compile(true)}>Compile &amp; Run</button><button disabled={busy||disabled||!shared} onClick={loadShared}>Load shared firmware</button></div><p role="status">{shared?'Shared Uno firmware available for current sketch.':'No shared firmware for current sketch. Compile first.'}</p>
+ <p role="status">{busy?'Compiling…':effectiveResult==='ok'?(result==='idle'?'Compiled shared firmware available (not necessarily loaded)':'Compiled successfully'):result==='error'?'Compilation failed':'Compile to load the current sketch.'}</p>{log&&<pre role={result==='error'?'alert':undefined} className={`cpp-console ${result==='error'?'arduino-error':''}`}>{log}</pre>}
+ <ArduinoDebugger source={source} diagnostics={log} compileStatus={busy?'idle':effectiveResult} context={debugContext} repairDisabled={busy||disabled} canUndo={repairBackup!==null&&source===repairBackup.after} onApply={(code,original)=>{if(inFlight.current||disabled||source!==original)return;setRepairBackup({before:source,after:code});update(code)}} onUndo={()=>{if(inFlight.current||disabled||repairBackup===null||source!==repairBackup.after)return;update(repairBackup.before);setRepairBackup(null)}} onVerify={()=>void compile(false)}/>
  </article>
 }
