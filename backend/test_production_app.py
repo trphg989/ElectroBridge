@@ -131,3 +131,85 @@ class GatewayTests(unittest.TestCase):
         c = self.signed()
         self.assertEqual(c.get('/api/arduino/debug').status_code, 403)
         self.assertEqual(c.post('/api/arduino/debug/', headers=self.origin).status_code, 403)
+
+class GuestGatewayTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        Path(self.tmp.name, 'index.html').write_text('ElectroBridge')
+        api = FastAPI()
+        @api.get('/api/health')
+        def health(): return {'status':'ok'}
+        @api.post('/api/arduino/debug')
+        async def debug(request: Request):
+            return {'hosted': request.scope.get('electrobridge_hosted_debug', False)}
+        @api.post('/api/spice/simulate')
+        def simulate(): return {'ok':True}
+        @api.get('/api/passports')
+        def passports(): return {'private':True}
+        self.gateway = DemoGateway(api, self.tmp.name, 'test-password-123456',
+                                   ['https://demo.example'], max_writes=100, guest_enabled=True)
+        self.client = TestClient(self.gateway, base_url='https://demo.example')
+        self.origin = {'Origin':'https://demo.example'}
+    def tearDown(self):
+        self.client.close(); self.tmp.cleanup()
+    def guest(self):
+        r = self.client.post('/guest', headers=self.origin, follow_redirects=False)
+        self.assertEqual(r.status_code,303)
+        return r
+    def test_guest_disabled_default(self):
+        self.gateway.guest_enabled = False
+        self.assertNotIn('Continue as Guest', self.client.get('/login').text)
+        self.assertEqual(self.client.post('/guest',headers=self.origin).status_code,404)
+    def test_guest_button(self):
+        self.assertIn('Continue as Guest', self.client.get('/login').text)
+    def test_guest_origin_and_method(self):
+        self.assertEqual(self.client.get('/guest').status_code,405)
+        for headers in ({}, {'Origin':'null'}, {'Origin':'https://evil.example'}, self.origin | {'Host':'evil.example'}):
+            self.assertEqual(self.client.post('/guest',headers=headers).status_code,403)
+    def test_guest_cookie_and_workspace(self):
+        h = self.guest().headers['set-cookie'].lower()
+        for flag in ('httponly','secure','samesite=lax','max-age=7200'): self.assertIn(flag,h)
+        self.assertEqual(self.client.get('/').status_code,200)
+        self.assertEqual(self.client.get('/api/health').status_code,200)
+    def test_guest_cannot_reset_quota(self):
+        self.guest(); token = self.client.cookies.get('eb_session')
+        self.guest(); self.assertEqual(self.client.cookies.get('eb_session'), token)
+        self.assertEqual(len(self.gateway.guests),1)
+    def test_guest_expiry_and_logout(self):
+        self.guest(); self.client.post('/logout',headers=self.origin,follow_redirects=False)
+        self.assertEqual(self.client.get('/api/health').status_code,401)
+        self.guest(); next(iter(self.gateway.guests.values()))['expires'] = 0
+        self.assertEqual(self.client.get('/api/health').status_code,401)
+    def test_guest_creation_limit(self):
+        with patch('production_app.GUEST_CREATIONS_PER_HOUR',1):
+            self.guest(); self.client.cookies.clear()
+            self.assertEqual(self.client.post('/guest',headers=self.origin).status_code,429)
+    def test_guest_ai_limit_and_simulation(self):
+        self.guest()
+        with patch('production_app.GUEST_AI_PER_SESSION',2):
+            for _ in range(2):
+                self.assertEqual(self.client.post('/api/arduino/debug',headers=self.origin).json(),{'hosted':True})
+            self.assertEqual(self.client.post('/api/arduino/debug',headers=self.origin).status_code,429)
+            self.assertEqual(self.client.post('/api/spice/simulate',headers=self.origin).status_code,200)
+    def test_guest_global_ai_limit_across_sessions(self):
+        with patch('production_app.GUEST_AI_PER_HOUR',1):
+            self.guest(); self.assertEqual(self.client.post('/api/arduino/debug',headers=self.origin).status_code,200)
+            self.client.cookies.clear(); self.guest()
+            self.assertEqual(self.client.post('/api/arduino/debug',headers=self.origin).status_code,429)
+    def test_guest_request_limit(self):
+        self.guest()
+        with patch('production_app.GUEST_REQUESTS_PER_SESSION',1):
+            self.assertEqual(self.client.get('/api/health').status_code,200)
+            self.assertEqual(self.client.get('/api/health').status_code,429)
+    def test_guest_block_shared_and_unknown(self):
+        self.guest()
+        for path in ('/api/passports','/api/unknown','/api/circuit/templates/../unknown'):
+            self.assertEqual(self.client.get(path).status_code,403)
+        self.assertEqual(self.client.post('/api/arduino/compile',headers=self.origin).status_code,403)
+        self.assertEqual(self.client.post('/api/arduino/debug').status_code,403)
+    def test_demo_upgrade_and_no_guest_downgrade(self):
+        self.guest(); old=self.client.cookies.get('eb_session')
+        self.assertEqual(self.client.post('/login',headers=self.origin,data={'username':'demo','password':'test-password-123456'},follow_redirects=False).status_code,303)
+        self.assertNotIn(old,self.gateway.guests)
+        self.assertEqual(self.client.get('/api/passports').status_code,200)
+        self.guest(); self.assertEqual(self.client.get('/api/passports').status_code,200)

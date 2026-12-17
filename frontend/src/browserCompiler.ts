@@ -1,11 +1,12 @@
 import { createCompiler, validateHex } from './browserCompilerGuard.mjs'
-export const browserCompilerEnabled = import.meta.env.DEV
+declare const __EB_PCBKIT_PROD__: boolean
+export const browserCompilerEnabled = import.meta.env.DEV || __EB_PCBKIT_PROD__
 export function makeBrowserCompiler(){
  const guard=createCompiler(()=>new Worker('/__eb_wasm/worker.js'))
  return {
   cancel:guard.cancel,
   async compile(source:string){
-   if(!browserCompilerEnabled)throw Error('Browser compiler is local experimental only.')
+   if(!browserCompilerEnabled)throw Error('Browser compiler is not enabled in this build.')
    // Arduino header injection only; this is C++, not the full Arduino .ino preprocessor.
    const result=await guard.compile('#include <Arduino.h>\n#line 1 "Sketch.ino"\n'+source)
    if(validateHex(result.hex)!==result.validatedHexBytes)throw Error('Firmware validation mismatch')
