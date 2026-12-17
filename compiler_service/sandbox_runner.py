@@ -4,9 +4,12 @@ import subprocess
 import threading
 import uuid
 from compiler_service.app import CompileResult
+from compiler_service.bounded_process import run_bounded
+from fastapi import HTTPException
 
 IMAGE = 'electrobridge-arduino-c2:local'
 LOCK = threading.Lock()
+CLEANUP_FAILED = False
 
 
 def container_args(name, probe=False):
@@ -21,24 +24,38 @@ def container_args(name, probe=False):
 
 
 def run_job(payload=None, probe=False):
+    global CLEANUP_FAILED
     if not LOCK.acquire(blocking=False):
-        raise RuntimeError('Sandbox busy')
+        raise HTTPException(429, 'Sandbox busy.')
     name = 'eb-c2-' + uuid.uuid4().hex
     try:
-        created = subprocess.run(container_args(name, probe), capture_output=True, timeout=20)
-        if created.returncode:
-            raise RuntimeError('Docker create failed: ' + created.stderr.decode(errors='replace')[-1000:])
-        result = subprocess.run(['docker', 'start', '-ai', name], input=json.dumps(payload).encode('utf-8'), capture_output=True, timeout=100)
-        if result.returncode:
-            raise RuntimeError('Worker failed: ' + result.stderr.decode(errors='replace')[-1000:] + ' ' + result.stdout.decode(errors='replace')[-1000:])
-        if len(result.stdout) > 4000000:
-            raise RuntimeError('Worker output too large')
-        return json.loads(result.stdout)
-    finally:
+        if CLEANUP_FAILED:
+            raise HTTPException(503, 'Sandbox requires operator cleanup.')
         try:
-            subprocess.run(['docker', 'rm', '-f', name], capture_output=True, timeout=20)
+            created = run_bounded(container_args(name, probe), timeout=20, stdout_limit=4096)
+            if created.returncode:
+                raise HTTPException(503, 'Sandbox creation failed.')
+            result = run_bounded(['docker', 'start', '-ai', name], input_data=json.dumps(payload, ensure_ascii=False).encode('utf-8'), timeout=100)
+            if result.returncode == 124:
+                raise HTTPException(504, 'Sandbox compilation timed out.')
+            if result.returncode:
+                raise HTTPException(502, 'Sandbox worker failed.')
+            return json.loads(result.stdout)
+        except subprocess.TimeoutExpired:
+            raise HTTPException(504, 'Sandbox timed out.') from None
         finally:
-            LOCK.release()
+            try:
+                removed = run_bounded(['docker', 'rm', '-f', name], timeout=20, stdout_limit=4096)
+                if removed.returncode:
+                    # Check absence using a successful daemon query, not error text.
+                    remaining = run_bounded(['docker','ps','-a','--filter','name=^/'+name+'$','--format','{{.Names}}'], timeout=10, stdout_limit=4096)
+                    if remaining.returncode or remaining.stdout.strip():
+                        raise RuntimeError('Cleanup not confirmed')
+            except Exception:
+                CLEANUP_FAILED = True
+                raise HTTPException(503, 'Sandbox cleanup could not be confirmed.') from None
+    finally:
+        LOCK.release()
 
 
 def compile_isolated(source):

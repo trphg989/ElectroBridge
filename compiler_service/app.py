@@ -4,6 +4,7 @@ import threading
 from typing import Callable
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
+from compiler_service.request_guard import CompileIngress
 
 class CompileRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
@@ -16,9 +17,10 @@ class CompileResult(BaseModel):
     diagnostics: str = Field(max_length=24000)
 
 def create_app(token: str, runner: Callable | None = None):
-    if len(token) < 32:
+    if len(token) < 32 or not token.isascii() or any(c.isspace() for c in token):
         raise ValueError('Use a random service token of at least 32 characters.')
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(CompileIngress, token=token)
     lock = threading.Lock()
 
     @app.get('/healthz')
