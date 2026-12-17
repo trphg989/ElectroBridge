@@ -1,3 +1,4 @@
+import { wireCurrents, wireVoltages } from './virtualLabFlow'
 import { arduinoUnoKind, unoConnections } from './arduinoCircuitPins'
 import { buildNetlist, type LabPart, type DCResult } from './virtualLabNetlist'
 import type { Endpoint, Wire } from './junctionGeometry'
@@ -49,7 +50,13 @@ export function buildGpioCircuit(parts: LabPart[], wires: Wire[], junctions: {id
   }
   const gpioNodes:Record<number,string>={}
   for(const p of connections){if(!p.connected||p.gpio===null)continue;const n=nodes[key(mapped.get(p.terminal)!)];if(n===undefined)throw Error(`${p.name}: floating input or missing electrical component.`);gpioNodes[p.gpio]=n}
-  return {circuit,gpioNodes,driverIds}
+  // Original wires are appended last, in their original order and orientation.
+  const originalOffset=links.length-wires.length
+  const canvasValues=(result:DCResult)=>({
+    currents:wireCurrents(expanded,links,result,pinNodes).slice(originalOffset),
+    voltages:wireVoltages(links,pinNodes,result).slice(originalOffset),
+  })
+  return {circuit,gpioNodes,driverIds,canvasValues}
 }
 
 // Conservative digital thresholds for the educational 5 V model. Mid-band is not a valid drive.

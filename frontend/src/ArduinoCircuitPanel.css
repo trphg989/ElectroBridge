@@ -1,0 +1,37 @@
+.vl .arduino-circuit-panel {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #40566d;
+  border-radius: 8px;
+  min-width: 0;
+}
+.vl .arduino-circuit-panel h3, .vl .mcu-pin-mapping h3 {
+  font-size: 14px;
+  margin: 12px 0 6px;
+}
+.vl .arduino-circuit-panel table, .vl .mcu-pin-mapping table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.vl .arduino-circuit-panel th, .vl .arduino-circuit-panel td,
+.vl .mcu-pin-mapping th, .vl .mcu-pin-mapping td {
+  border: 1px solid #40566d;
+  padding: 4px 8px;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.vl .arduino-circuit-panel th, .vl .mcu-pin-mapping th {
+  background: #22354a;
+  font-weight: 600;
+}
+.vl .arduino-circuit-panel .mcu-number { text-align: right; }
+.vl .arduino-circuit-panel td.mcu-number { font-family: ui-monospace, Consolas, monospace; }
+.vl .arduino-circuit-panel .mcu-high { color: #86efac; }
+.vl .arduino-circuit-panel .mcu-low { color: #cbd5e1; }
+.vl .mcu-pin-mapping th, .vl .mcu-pin-mapping td { padding: 4px 5px; }
+.vl .ei-instant summary { cursor: pointer; font-size: 13px; padding: 6px 0; }
