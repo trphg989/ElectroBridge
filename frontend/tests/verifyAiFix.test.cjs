@@ -1,0 +1,12 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const ts=require('typescript');const Module=require('node:module');
+const old=Module._extensions['.ts'];Module._extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,file);
+const {verifyAiFix}=require('../src/verifyAiFix.ts');const {BLINK_HEX}=require('../src/arduinoHex.ts');
+if(old)Module._extensions['.ts']=old;else delete Module._extensions['.ts'];
+const signal=new AbortController().signal;const response=(data,status=200)=>async()=>({ok:status===200,status,json:async()=>data});
+test('valid candidate sends only candidate and returns no firmware',async()=>{const r=await verifyAiFix('candidate',signal,async(url,options)=>{assert.equal(url,'/api/arduino/compile');assert.deepEqual(JSON.parse(options.body),{source:'candidate'});assert.equal(options.signal,signal);return {ok:true,json:async()=>({success:true,hex:BLINK_HEX,diagnostics:''})}});assert.equal(r.status,'verified');assert.equal('hex' in r,false)});
+test('syntax error is failed',async()=>assert.deepEqual(await verifyAiFix('bad',signal,response({success:false,hex:null,diagnostics:'syntax error'})),{status:'failed',detail:'syntax error'}));
+for(const status of [403,429,503,504])test(`HTTP ${status} is unavailable`,async()=>assert.equal((await verifyAiFix('code',signal,response({},status))).status,'unavailable'));
+test('invalid HEX cannot verify',async()=>assert.equal((await verifyAiFix('code',signal,response({success:true,hex:'bad',diagnostics:''}))).status,'unavailable'));
+test('inconsistent result cannot verify',async()=>assert.equal((await verifyAiFix('code',signal,response({success:false,hex:BLINK_HEX,diagnostics:''}))).status,'unavailable'));
+test('request failure is unavailable',async()=>assert.equal((await verifyAiFix('code',signal,async()=>{throw Error('network')})).status,'unavailable'));
+test('invalid input never makes request',async()=>{let n=0;for(const code of ['', 'x'.repeat(32001),'a\0b'])assert.equal((await verifyAiFix(code,signal,async()=>{n++})).status,'failed');assert.equal(n,0)});
