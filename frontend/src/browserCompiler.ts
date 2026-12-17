@@ -1,7 +1,7 @@
 import { createCompiler, validateHex } from './browserCompilerGuard.mjs'
 export const browserCompilerEnabled = import.meta.env.DEV
 export function makeBrowserCompiler(){
- const guard=createCompiler(()=>new Worker('/__eb_wasm/worker.js',{type:'module'}))
+ const guard=createCompiler(()=>new Worker('/__eb_wasm/worker.js'))
  return {
   cancel:guard.cancel,
   async compile(source:string){
@@ -9,7 +9,7 @@ export function makeBrowserCompiler(){
    // Arduino header injection only; this is C++, not the full Arduino .ino preprocessor.
    const result=await guard.compile('#include <Arduino.h>\n#line 1 "Sketch.ino"\n'+source)
    if(validateHex(result.hex)!==result.validatedHexBytes)throw Error('Firmware validation mismatch')
-   return {success:true,hex:result.hex,diagnostics:`Browser WASM: validated ${result.validatedHexBytes} flash bytes. Static SRAM: ${result.sram.used}/${result.sram.limit} bytes (${result.sram.remaining} remaining; ${result.sram.warning}). Runtime stack/heap not verified. Experimental AVR core 1.8.7.`}
+   return {success:true,hex:result.hex,diagnostics:`Browser WASM: validated ${result.validatedHexBytes} flash bytes. Static SRAM: ${result.sram.used}/${result.sram.limit} bytes (${result.sram.remaining} remaining; ${result.sram.warning}). Runtime stack/heap not verified. PCBKit AVR-GCC 15.2.0; AVR core 1.8.8 (Nano 16 MHz archive; Uno pin header).`}
   }
  }
 }
