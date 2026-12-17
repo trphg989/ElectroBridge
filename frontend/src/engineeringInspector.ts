@@ -1,3 +1,4 @@
+import { parsePotentiometer, potentiometerKind } from './arduinoPotentiometer'
 import {arduinoUnoKind,unoConnections,unoGroundError} from './arduinoCircuitPins'
 import {library,analogModels,semiconductorModels,isDigitalKind,digitalInputKind,modelStatus} from './virtualLabLibrary'
 import {dcKinds,quantity} from './virtualLabNetlist'
@@ -40,7 +41,7 @@ export function inspect(d:Design,engine:Engine,e:Evidence={}):Finding[]{
  }
  for(const p of d.parts){
   const def=library[p.kind],id=label(p),net=(i:number)=>root(key(p.id,i))
-  const supported=engine==='mcu'?[arduinoUnoKind,1,2,5,6,7].includes(p.kind):engine==='digital'?isDigitalKind(p.kind):engine==='dc'?dcKinds.has(p.kind):[0,1,2,3,4,5,16].includes(p.kind)||!!semiconductorModels[p.kind]||!!analogModels[p.kind]
+  const supported=engine==='mcu'?[arduinoUnoKind,1,2,5,6,7,potentiometerKind].includes(p.kind):engine==='digital'?isDigitalKind(p.kind):engine==='dc'?dcKinds.has(p.kind):[0,1,2,3,4,5,16].includes(p.kind)||!!semiconductorModels[p.kind]||!!analogModels[p.kind]
   if(!supported)add('unsupported','error','Unsupported model',`${id} ${def.name}: ${modelStatus(p.kind)}.`,`Choose a compatible engine or remove/replace ${id}.`,p.id)
   if(!(engine==='mcu'&&p.kind===arduinoUnoKind))def.pins.forEach((pin,i)=>{
    const optional=analogModels[p.kind]?.optional?.includes(pin.name)
@@ -49,6 +50,7 @@ export function inspect(d:Design,engine:Engine,e:Evidence={}):Finding[]{
   })
   if([0,2,3,4,5,6,7,16,17,18,19,20].includes(p.kind)&&net(0)===net(1))add('shorted',p.kind===0||p.kind===16?'error':'warning','Both terminals on the same net',`${id} terminals are electrically joined.`,`Remove the unintended bypass or short; verify the connection.`,p.id)
   if(p.kind===0||p.kind===2){try{const n=quantity(p.value,p.kind===0?'V':'Ω');if(p.kind===2&&n<=0)throw Error('Resistance must be positive')}catch{add('invalid-value','error','Invalid component value',`${id}: ${p.value}`,p.kind===2?'Enter a positive resistance, e.g. 1 kΩ.':'Enter a valid voltage, e.g. 5 V.',p.id)}}
+  if(engine==='mcu'&&p.kind===potentiometerKind){try{parsePotentiometer(p.value)}catch{add('invalid-pot','error','Invalid potentiometer',`${id}: ${p.value}`,'Use a positive resistance and 0–100% position.',p.id)}}
   if(p.kind===5&&!/^(open|closed)$/i.test(p.value.trim()))add('invalid-switch','error','Invalid switch state',`${id}: ${p.value}`,'Set Open or Closed.',p.id)
   if(p.kind===digitalInputKind&&!/^[01]$/.test(p.value.trim()))add('invalid-logic','error','Invalid logic input',`${id}: ${p.value}`,'Set Logic Input to 0 or 1.',p.id)
   if(p.kind===7&&d.parts.some(q=>q.kind===0&&root(key(q.id,0))!==root(key(q.id,1))&&[net(0),net(1)].includes(root(key(q.id,0)))&&[net(0),net(1)].includes(root(key(q.id,1)))&&net(0)!==net(1)))add('led-direct','warning','LED directly across ideal DC source',`${id} shares both source terminals. No series current limiter on this connection.`,'Add a suitable series resistor using the LED datasheet and supply voltage; do not assume a universal safe current.',p.id)

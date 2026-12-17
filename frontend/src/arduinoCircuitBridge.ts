@@ -1,3 +1,4 @@
+import { potentiometerKind, parsePotentiometer } from './arduinoPotentiometer'
 import { wireCurrents, wireVoltages } from './virtualLabFlow'
 import { arduinoUnoKind, unoConnections, unoGroundError } from './arduinoCircuitPins'
 import { buildNetlist, type LabPart, type DCResult } from './virtualLabNetlist'
@@ -16,9 +17,9 @@ export function buildGpioCircuit(parts: LabPart[], wires: Wire[], junctions: {id
   const uno = boards[0], connections = unoConnections(uno, wires)
   const groundError = unoGroundError(uno, parts, wires)
   if (groundError) throw Error(groundError)
-  if (parts.some(p => ![arduinoUnoKind,1,2,5,6,7].includes(p.kind))) throw Error('GPIO bridge supports only USB-powered resistors, switches, diodes, LEDs and ground.')
+  if (parts.some(p => ![arduinoUnoKind,1,2,5,6,7,potentiometerKind].includes(p.kind))) throw Error('GPIO bridge supports only USB-powered resistors, switches, diodes, LEDs, potentiometers and ground.')
   if (connections.some(p => p.connected && p.gpio === null && !['5V','GND'].includes(p.name))) throw Error('Only 5V, GND and GPIO headers are supported.')
-  const expanded = parts.filter(p=>p.id!==uno.id).map(p=>({...p}))
+  const expanded = parts.filter(p=>p.id!==uno.id&&p.kind!==potentiometerKind).map(p=>({...p}))
   const joins = junctions.map(j=>({...j})), links: Wire[] = []
   let next = Math.max(0,...parts.map(p=>p.id))+1
   let nextJ = Math.min(0,...junctions.map(j=>j.id))-1
@@ -39,7 +40,16 @@ export function buildGpioCircuit(parts: LabPart[], wires: Wire[], junctions: {id
     connect(endpoint,{id:r,pin:0});connect({id:r,pin:1},s.state===3||s.level?vcc:gnd)
     driverIds[p.gpio]=`R${r}`
   }
-  const translate=(e:Endpoint)=>{if(e.id!==uno.id)return e;const target=mapped.get(e.pin);if(!target)throw Error('Unsupported Uno terminal.');return target}
+  const potTerminals=new Map<string,Endpoint>(), potLabels:Record<string,string>={}
+  for(const p of parts.filter(p=>p.kind===potentiometerKind)){
+    const {lower,upper}=parsePotentiometer(p.value)
+    for(let i=0;i<3;i++)if(!wires.some(w=>key(w.a)===`${p.id}:${i}`||key(w.b)===`${p.id}:${i}`))throw Error(`RV${p.id}: connect all three terminals.`)
+    const lo=part(2,`${lower} Ω`), hi=part(2,`${upper} Ω`), wiper=junction()
+    connect({id:lo,pin:1},wiper);connect({id:hi,pin:0},wiper)
+    potTerminals.set(`${p.id}:0`,{id:lo,pin:0});potTerminals.set(`${p.id}:1`,wiper);potTerminals.set(`${p.id}:2`,{id:hi,pin:1})
+    potLabels[`R${lo}`]=`RV${p.id}.1-W`;potLabels[`R${hi}`]=`RV${p.id}.W-2`
+  }
+  const translate=(e:Endpoint)=>{if(e.id!==uno.id)return potTerminals.get(key(e))??e;const target=mapped.get(e.pin);if(!target)throw Error('Unsupported Uno terminal.');return target}
   for(const w of wires)connect(translate(w.a),translate(w.b))
   const {circuit,pinNodes}=buildNetlist(expanded,links,joins)
   // Resolve synthetic junctions through wires to solver nodes; no geometric crossings.
@@ -57,10 +67,10 @@ export function buildGpioCircuit(parts: LabPart[], wires: Wire[], junctions: {id
     currents:wireCurrents(expanded,links,result,pinNodes).slice(originalOffset),
     voltages:wireVoltages(links,pinNodes,result).slice(originalOffset),
   })
-  return {circuit,gpioNodes,driverIds,canvasValues}
+  return {circuit,gpioNodes,driverIds,canvasValues,potLabels}
 }
 
-// Conservative digital thresholds for the educational 5 V model. Mid-band is not a valid drive.
+// Conservative digital thresholds. Mid-band on analog headers uses a documented LOW fallback; ordinary D pins reject it.
 export function readGpioInputs(pins:GpioSnapshot, gpioNodes:Record<number,string>, result:DCResult):Record<number,Drive> {
   if(!result.success)throw Error('GPIO circuit has no valid operating point.')
   const drives:Record<number,Drive>={}
@@ -68,7 +78,21 @@ export function readGpioInputs(pins:GpioSnapshot, gpioNodes:Record<number,string
     const i=Number(raw),v=result.node_voltages[node]
     if(!Number.isFinite(v)||v< -1e-6||v>5+1e-6)throw Error(`GPIO ${i}: invalid voltage.`)
     if(pins[i].state<2)continue
-    if(v<=1.5)drives[i]='low';else if(v>=3)drives[i]='high';else throw Error(`GPIO ${i}: undefined digital input (${v.toFixed(3)} V).`)
+    if(v<=1.5)drives[i]='low';else if(v>=3)drives[i]='high';else if(i>=14)drives[i]='low'; // Analog header: digital mid-band is undefined; use deterministic LOW, not a measured logic level.
+    else throw Error(`GPIO ${i}: undefined digital input (${v.toFixed(3)} V).`)
   }
   return drives
+}
+
+// Sample all wired ADC channels (including analog pins configured as outputs).
+// Unwired channels use the engine's zero-voltage placeholder, not a floating-pin model.
+export function readAnalogVoltages(gpioNodes:Record<number,string>, result:DCResult):number[] {
+  if(!result.success)throw Error('ADC circuit has no valid operating point.')
+  return Array.from({length:6},(_,channel)=>{
+    const node=gpioNodes[channel+14]
+    if(node===undefined)return 0
+    const voltage=result.node_voltages[node]
+    if(!Number.isFinite(voltage)||voltage < -1e-6||voltage > 5+1e-6)throw Error(`A${channel}: invalid ADC voltage.`)
+    return Math.min(5,Math.max(0,voltage))
+  })
 }

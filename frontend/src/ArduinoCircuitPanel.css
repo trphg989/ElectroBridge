@@ -30,7 +30,7 @@
   font-weight: 600;
 }
 .vl .arduino-circuit-panel .mcu-number { text-align: right; }
-.vl .arduino-circuit-panel td.mcu-number { font-family: ui-monospace, Consolas, monospace; }
+.vl .arduino-circuit-panel td.mcu-number { font-family: Arial, sans-serif; font-variant-numeric: lining-nums tabular-nums; font-feature-settings: "zero" 0; }
 .vl .arduino-circuit-panel .mcu-high { color: #86efac; }
 .vl .arduino-circuit-panel .mcu-low { color: #cbd5e1; }
 .vl .mcu-pin-mapping th, .vl .mcu-pin-mapping td { padding: 4px 5px; }

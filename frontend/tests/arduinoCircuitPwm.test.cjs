@@ -1,0 +1,8 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const ts=require('typescript');const Module=require('node:module');
+const old=Module._extensions['.ts'];Module._extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,file);
+const {wiredPwm,averagedPwm,weighted,pwmAverage}=require('../src/arduinoCircuitPwm.ts');if(old)Module._extensions['.ts']=old;else delete Module._extensions['.ts'];
+const pulse={pin:9,kind:'pulse',duty:.5,hz:490};
+test('only wired PWM outputs are measured',()=>{const pins=Array.from({length:20},()=>({state:2,level:false}));pins[9]={state:1,level:true};pins[13]={state:1,level:true};assert.deepEqual(wiredPwm(pins,{9:'N',13:'M'},()=>pulse),[pulse]);});
+test('slow blink and multiple fast PWM outputs are not averaged',()=>{assert.equal(averagedPwm([{...pulse,hz:1}]),null);assert.equal(averagedPwm([pulse,{...pulse,pin:10}]),null);assert.equal(averagedPwm([pulse]),pulse)});
+test('weighted phase currents and power preserve peaks',()=>{const result=(v,i,p)=>({success:true,component_results:[{component_id:'D3',voltage:v,current:i,power:p}]});const a=pwmAverage(result(0,0,0),result(2,.008451,.016902),.5)[0];assert.equal(a.current,.0042255);assert.equal(a.voltage,1);assert.equal(a.power,.008451);assert.equal(a.peakCurrent,.008451)});
+test('unknown wire value stays unknown; reject invalid duty or phase',()=>{assert.equal(weighted(null,1,.5),null);assert.throws(()=>weighted(0,1,2));assert.throws(()=>pwmAverage({success:false},{success:true},.5))});
