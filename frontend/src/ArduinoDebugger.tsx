@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { verifyAiFix, type FixVerification } from './verifyAiFix'
+import { type FixVerification } from './verifyAiFix'
 import './ArduinoDebugger.css'
 import { unwiredLiteralOutputs, circuitRepairSignature } from './copilotEvidence'
 import { buildEngineeringReport, summarizeSnapshot, type SnapshotSummary, formatCaptureTime, countTone } from './engineeringReport'
 
 type Answer = {response_source:'gemini'|'offline'; model:string|null; fallback_reason:string|null; attempts?:number; explanation:{summary:string;steps:string[];cautions:string[];corrected_source?:string|null;category?:string;hardware_findings?:string[];software_findings?:string[]}}
-export default function ArduinoDebugger({source, diagnostics, compileStatus, context, repairDisabled, onApply, onVerify, onUndo, canUndo}:{source:string;diagnostics:string;compileStatus:'idle'|'ok'|'error';context?:object;repairDisabled:boolean;onApply:(code:string,original:string)=>void;onVerify:()=>void;onUndo:()=>void;canUndo:boolean}) {
+export default function ArduinoDebugger({source, diagnostics, compileStatus, context, compilerMode, verifyFix, repairDisabled, onApply, onVerify, onUndo, canUndo}:{source:string;diagnostics:string;compileStatus:'idle'|'ok'|'error';context?:object;compilerMode:string;verifyFix:(code:string,signal:AbortSignal)=>Promise<FixVerification>;repairDisabled:boolean;onApply:(code:string,original:string)=>void;onVerify:()=>void;onUndo:()=>void;canUndo:boolean}) {
   const [question,setQuestion]=useState('Why is my Arduino circuit not behaving as expected?')
   const [consent,setConsent]=useState(false), [busy,setBusy]=useState(false), [error,setError]=useState('')
   const [answer,setAnswer]=useState<Answer|null>(null), [captured,setCaptured]=useState('')
@@ -19,18 +19,20 @@ export default function ArduinoDebugger({source, diagnostics, compileStatus, con
   const [snapshotInvalid,setSnapshotInvalid]=useState(true)
   const [verification,setVerification]=useState<FixVerification|null>(null)
   const [verifying,setVerifying]=useState(false)
+  const verifyAbort=useRef<AbortController|null>(null)
   const verifyPending=useRef(false), epoch=useRef(0), mounted=useRef(false)
-  useLayoutEffect(()=>{mounted.current=true;return()=>{mounted.current=false;epoch.current++}},[])
-  useLayoutEffect(()=>{epoch.current++;setSnapshotInvalid(true);setVerification(null)},[source,circuitSignature,diagnostics,compileStatus])
+  useLayoutEffect(()=>{mounted.current=true;return()=>{mounted.current=false;epoch.current++;verifyAbort.current?.abort()}},[])
+  useLayoutEffect(()=>{epoch.current++;verifyAbort.current?.abort();setSnapshotInvalid(true);setVerification(null)},[source,circuitSignature,diagnostics,compileStatus,compilerMode])
   const stale=snapshotInvalid||source!==original||capturedCircuit!==circuitSignature
   async function verifyCandidate(){
     if(!candidate||stale||repairDisabled||pending.current||verifyPending.current)return
     verifyPending.current=true;setVerifying(true);setVerification(null)
     const capturedEpoch=epoch.current
     try{
-      const result=await verifyAiFix(candidate,AbortSignal.timeout(210000))
+      const controller=new AbortController();verifyAbort.current=controller
+      const result=await verifyFix(candidate,AbortSignal.any([controller.signal,AbortSignal.timeout(210000)]))
       if(mounted.current&&epoch.current===capturedEpoch)setVerification(result)
-    }finally{verifyPending.current=false;if(mounted.current)setVerifying(false)}
+    }catch{if(mounted.current&&epoch.current===capturedEpoch)setVerification({status:'unavailable',detail:'Verification failed to finish.'})}finally{verifyAbort.current=null;verifyPending.current=false;if(mounted.current)setVerifying(false)}
   }
   const localHints=unwiredLiteralOutputs(source,context)
   const oldLines=original.split('\n'), newLines=(candidate??'').split('\n')
@@ -73,7 +75,7 @@ export default function ArduinoDebugger({source, diagnostics, compileStatus, con
         <div><strong>Proposed sketch</strong><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',background:'#101c2b',padding:8}}>{renderLines(newLines,'#16352e')}</pre></div>
       </div>
       {stale&&<p role="status">Editor, compiler evidence or circuit changed since analysis. Re-analyze before applying again.</p>}
-      <div className="arduino-controls"><button onClick={()=>void copy()}>Copy corrected code</button><button disabled={busy||verifying||repairDisabled||stale} onClick={()=>void verifyCandidate()}>{verifying?'Verifying…':'Verify AI Fix'}</button><button disabled={busy||verifying||repairDisabled||stale||verification?.status==='failed'} onClick={()=>{if(!verifyPending.current&&!stale)onApply(candidate,original)}}>{verification?.status==='verified'?'Apply verified fix':'Apply unverified fix'}</button></div>
+      <div className="arduino-controls"><button onClick={()=>void copy()}>Copy corrected code</button><button disabled={busy||verifying||repairDisabled||stale} onClick={()=>void verifyCandidate()}>{verifying?'Verifying…':'Verify AI Fix'}</button>{verifying&&compilerMode==='browser'&&<button onClick={()=>verifyAbort.current?.abort()}>Cancel verification</button>}<button disabled={busy||verifying||repairDisabled||stale||verification?.status==='failed'} onClick={()=>{if(!verifyPending.current&&!stale)onApply(candidate,original)}}>{verification?.status==='verified'?'Apply verified fix':'Apply unverified fix'}</button></div>
       {verification&&!stale&&<p role="status" className={verification.status==='verified'?'copilot-success':'copilot-warning'}>{verification.detail}</p>}
       {verification?.status!=='verified'&&!stale&&<p>Manual apply is unverified; use Verify AI Fix first when compilation is available.</p>}
       {repairDisabled&&!stale&&<p role="status" className="copilot-warning">Pause simulation or finish compilation before applying the fix.</p>}
