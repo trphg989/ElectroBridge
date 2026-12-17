@@ -79,6 +79,9 @@ def compile_sketch(source: str):
 @router.post('/compile')
 def compile_endpoint(sketch: SketchRequest, request: Request):
     local_only(request)
+    if os.getenv('ELECTROBRIDGE_COMPILER_MODE') == 'isolated-local':
+        from isolated_compile_client import compile_via_service
+        return compile_via_service(sketch.source)
     return compile_sketch(sketch.source)
 
 
