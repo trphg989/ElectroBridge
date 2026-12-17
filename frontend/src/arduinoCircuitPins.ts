@@ -30,3 +30,24 @@ export function unoConnections(part: LabPart, wires: Wire[]) {
   }
   return pins.map(pin=>({...pin,connected:connected.has(pin.terminal)}))
 }
+
+// The MCU workspace requires an explicit circuit reference connected by wires.
+// Do not traverse components or infer connections from geometric crossings.
+export function unoGroundError(part: LabPart, parts: LabPart[], wires: Wire[]): string | null {
+  const grounds = parts.filter(p => p.kind === 1)
+  if (!grounds.length) return 'Missing Ground symbol: connect Uno GND to a circuit Ground reference.'
+  const start = `${part.id}:2`
+  const adjacent = new Map<string, string[]>()
+  for (const w of wires) {
+    const a = `${w.a.id}:${w.a.pin}`, b = `${w.b.id}:${w.b.pin}`
+    adjacent.set(a, [...(adjacent.get(a) ?? []), b])
+    adjacent.set(b, [...(adjacent.get(b) ?? []), a])
+  }
+  const seen = new Set<string>([start]), queue = [start]
+  for (let i = 0; i < queue.length; i++) {
+    for (const next of adjacent.get(queue[i]) ?? []) {
+      if (!seen.has(next)) { seen.add(next); queue.push(next) }
+    }
+  }
+  return grounds.some(g => seen.has(`${g.id}:0`)) ? null : 'Uno GND is not electrically connected to a Ground symbol.'
+}

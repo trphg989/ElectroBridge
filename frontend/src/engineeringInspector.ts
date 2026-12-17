@@ -1,12 +1,14 @@
+import {arduinoUnoKind,unoConnections,unoGroundError} from './arduinoCircuitPins'
 import {library,analogModels,semiconductorModels,isDigitalKind,digitalInputKind,modelStatus} from './virtualLabLibrary'
 import {dcKinds,quantity} from './virtualLabNetlist'
 import type {DCResult} from './virtualLabNetlist'
 import type {Design} from './workspaceProject'
 import type {DigitalResult} from './digitalLogic'
 import type {SpiceResult} from './spiceMeasurements'
-export type Engine='dc'|'spice'|'digital'
+export type Engine='dc'|'spice'|'digital'|'mcu'
+export function selectEngine(engine:Engine|'auto', kinds:number[], needsSpice:boolean):Engine {return engine!=='auto'?engine:kinds.includes(arduinoUnoKind)?'mcu':kinds.some(isDigitalKind)?'digital':needsSpice?'spice':'dc'}
 export type Finding={code:string;severity:'error'|'warning'|'info';title:string;evidence:string;repair:string;partId?:number}
-export type Evidence={dc?:DCResult;digital?:DigitalResult;spice?:SpiceResult;error?:string}
+export type Evidence={dc?:DCResult;digital?:DigitalResult;spice?:SpiceResult;error?:string;mcu?:{result:DCResult;driverIds:Record<number,string>}}
 export function inspect(d:Design,engine:Engine,e:Evidence={}):Finding[]{
  const f:Finding[]=[]
  const add=(code:string,severity:Finding['severity'],title:string,evidence:string,repair:string,partId?:number)=>f.push({code,severity,title,evidence,repair,...(partId===undefined?{}:{partId})})
@@ -22,13 +24,25 @@ export function inspect(d:Design,engine:Engine,e:Evidence={}):Finding[]{
  for(const p of grounds.slice(1))join(key(grounds[0].id,0),key(p.id,0))
  const anyDigital=d.parts.some(p=>isDigitalKind(p.kind)),anyAnalog=d.parts.some(p=>!isDigitalKind(p.kind))
  if(anyDigital&&anyAnalog)add('mixed','error','Mixed analog and digital circuit','Both electrical and abstract logic models are present.','Separate into analog and digital designs; use Logic Input 0/1 for digital supplies.')
- if(engine!=='digital'&&!grounds.length)add('ground','error','Missing ground reference','No Ground symbol is present.','Connect a Ground symbol to the intended reference node.')
+ if(engine!=='digital'&&engine!=='mcu'&&!grounds.length)add('ground','error','Missing ground reference','No Ground symbol is present.','Connect a Ground symbol to the intended reference node.')
  if(engine==='dc'&&!d.parts.some(p=>p.kind===0))add('source','error','Missing DC source','Live DC requires a DC source.','Add and wire a DC source or select the appropriate engine.')
+ if(engine==='mcu'){
+  const boards=d.parts.filter(p=>p.kind===arduinoUnoKind)
+  if(boards.length!==1)add('mcu-count','error','Exactly one Uno required',`Found ${boards.length} Arduino Uno boards.`, 'Use one Arduino Uno R3.')
+  for(const p of boards){
+   const pins=unoConnections(p,d.wires)
+   const groundError=unoGroundError(p,d.parts,d.wires)
+   if(groundError)add('mcu-ground','error','Arduino GND disconnected',`${label(p)}: ${groundError}`, 'Wire Uno GND to a Ground symbol on the circuit return.',p.id)
+   for(const pin of pins)if(pin.connected&&pin.gpio===null&&!['5V','GND'].includes(pin.name))add('mcu-header','error','Unsupported Arduino header',`${label(p)}.${pin.name} is connected.`, 'Use only 5V, GND and GPIO headers in this model.',p.id)
+   const g=root(key(p.id,2)),v=root(key(p.id,0))
+   if(g===v||grounds.some(q=>root(key(q.id,0))===v))add('mcu-rail-short','error','USB rail shorted to ground',`${label(p)}.5V shares the ground net.`, 'Remove the direct short.',p.id)
+  }
+ }
  for(const p of d.parts){
   const def=library[p.kind],id=label(p),net=(i:number)=>root(key(p.id,i))
-  const supported=engine==='digital'?isDigitalKind(p.kind):engine==='dc'?dcKinds.has(p.kind):[0,1,2,3,4,5,16].includes(p.kind)||!!semiconductorModels[p.kind]||!!analogModels[p.kind]
+  const supported=engine==='mcu'?[arduinoUnoKind,1,2,5,6,7].includes(p.kind):engine==='digital'?isDigitalKind(p.kind):engine==='dc'?dcKinds.has(p.kind):[0,1,2,3,4,5,16].includes(p.kind)||!!semiconductorModels[p.kind]||!!analogModels[p.kind]
   if(!supported)add('unsupported','error','Unsupported model',`${id} ${def.name}: ${modelStatus(p.kind)}.`,`Choose a compatible engine or remove/replace ${id}.`,p.id)
-  def.pins.forEach((pin,i)=>{
+  if(!(engine==='mcu'&&p.kind===arduinoUnoKind))def.pins.forEach((pin,i)=>{
    const optional=analogModels[p.kind]?.optional?.includes(pin.name)
    if(optional&&used.has(key(p.id,i)))add('optional-pin','error','Unsupported offset connection',`${id}.${pin.name} is wired.`,`Disconnect ${pin.name}; offset trim is not modeled.`,p.id)
    else if(!optional&&!used.has(key(p.id,i))&&!(isDigitalKind(p.kind)&&pin.x>0&&p.kind!==digitalInputKind))add('unwired','warning','Unwired terminal',`${id}.${pin.name} has no wire.`,`Connect ${id}.${pin.name} to the intended net.`,p.id)
@@ -38,6 +52,14 @@ export function inspect(d:Design,engine:Engine,e:Evidence={}):Finding[]{
   if(p.kind===5&&!/^(open|closed)$/i.test(p.value.trim()))add('invalid-switch','error','Invalid switch state',`${id}: ${p.value}`,'Set Open or Closed.',p.id)
   if(p.kind===digitalInputKind&&!/^[01]$/.test(p.value.trim()))add('invalid-logic','error','Invalid logic input',`${id}: ${p.value}`,'Set Logic Input to 0 or 1.',p.id)
   if(p.kind===7&&d.parts.some(q=>q.kind===0&&root(key(q.id,0))!==root(key(q.id,1))&&[net(0),net(1)].includes(root(key(q.id,0)))&&[net(0),net(1)].includes(root(key(q.id,1)))&&net(0)!==net(1)))add('led-direct','warning','LED directly across ideal DC source',`${id} shares both source terminals. No series current limiter on this connection.`,'Add a suitable series resistor using the LED datasheet and supply voltage; do not assume a universal safe current.',p.id)
+ }
+ if(engine==='mcu'&&e.mcu){
+  for(const issue of e.mcu.result.issues)add('mcu-solver',issue.severity==='error'?'error':'warning','GPIO solver diagnostic',issue.message,'Check circuit connections and model limits.',d.parts.find(p=>label(p)===issue.component_id)?.id)
+  const uno=d.parts.find(p=>p.kind===arduinoUnoKind)
+  for(const [gpio,id] of Object.entries(e.mcu.driverIds)){
+   const current=e.mcu.result.component_results.find(r=>r.component_id===id)?.current
+   if(current!=null&&Math.abs(current)>.02)add('mcu-current','warning','GPIO driver exceeds 20 mA',`GPIO ${gpio}: ${(Math.abs(current)*1000).toFixed(3)} mA in the educational model.`, 'Stop and check the load and series resistance. No protection model.',uno?.id)
+  }
  }
  if(e.error)add('solver-error','error','Simulation did not complete',e.error,'Resolve the reported issue and rerun the selected engine.')
  if(e.digital){
@@ -68,6 +90,7 @@ export function inspect(d:Design,engine:Engine,e:Evidence={}):Finding[]{
 }
 export function evidenceSummary(e:Evidence):string{
  if(e.error)return 'Simulation error: '+e.error
+ if(e.mcu)return `Arduino GPIO sampled operating point: ${e.mcu.result.success?'solved':'not solved'}. Educational USB 5 V / 25 ohm / 30 kohm model; not continuous-time or safety certification. Components (V, A): ${e.mcu.result.component_results.map(r=>`${r.component_id} [${r.voltage??'unavailable'}, ${r.current??'unavailable'}]`).join('; ')}.`
  if(e.digital)return `Digital result: ${e.digital.probes.map(p=>`P${p.id}=${p.value}`).join(', ')||'no probes'}`
  if(e.dc)return e.dc.success?`Live DC operating point solved. Nodes (V): ${Object.entries(e.dc.node_voltages).map(([n,v])=>`${n}=${v}`).join(', ')}. Components (V, A, W): ${e.dc.component_results.map(r=>`${r.component_id} [${r.voltage??'unavailable'}, ${r.current??'unavailable'}, ${r.power??'unavailable'}]`).join('; ')}.`:'Live DC operating point not solved.'
  if(e.spice)return `SPICE ${e.spice.mode}: ${e.spice.points} points returned.`+(e.spice.mode==='op'?` Nodes (V): ${e.spice.series.map(s=>`${s.node}=${s.values[0]??'unavailable'}`).join(', ')}. Measured device terminal currents (A): ${(e.spice.measurements??[]).map(m=>`element index ${m.element_index} ${m.model}: ${m.terminals.map(t=>`${t.pin}=${t.current}`).join(', ')}`).join('; ')||'unavailable'}.`:' Waveform data is available in the analysis panel; samples are not included in this review.')

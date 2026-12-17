@@ -1,5 +1,5 @@
 import { wireCurrents, wireVoltages } from './virtualLabFlow'
-import { arduinoUnoKind, unoConnections } from './arduinoCircuitPins'
+import { arduinoUnoKind, unoConnections, unoGroundError } from './arduinoCircuitPins'
 import { buildNetlist, type LabPart, type DCResult } from './virtualLabNetlist'
 import type { Endpoint, Wire } from './junctionGeometry'
 import type { Drive } from './arduinoSignals'
@@ -14,7 +14,8 @@ export function buildGpioCircuit(parts: LabPart[], wires: Wire[], junctions: {id
   if (boards.length !== 1) throw Error('GPIO bridge requires exactly one Uno.')
   if (pins.length !== 20 || pins.some(p => ![0,1,2,3].includes(p.state) || typeof p.level !== 'boolean')) throw Error('Invalid GPIO snapshot.')
   const uno = boards[0], connections = unoConnections(uno, wires)
-  if (!connections[2].connected) throw Error('Wire Uno GND to the circuit return.')
+  const groundError = unoGroundError(uno, parts, wires)
+  if (groundError) throw Error(groundError)
   if (parts.some(p => ![arduinoUnoKind,1,2,5,6,7].includes(p.kind))) throw Error('GPIO bridge supports only USB-powered resistors, switches, diodes, LEDs and ground.')
   if (connections.some(p => p.connected && p.gpio === null && !['5V','GND'].includes(p.name))) throw Error('Only 5V, GND and GPIO headers are supported.')
   const expanded = parts.filter(p=>p.id!==uno.id).map(p=>({...p}))
