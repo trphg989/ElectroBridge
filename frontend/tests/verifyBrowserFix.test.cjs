@@ -14,3 +14,6 @@ test('invalid source does not create compiler',async()=>{for(const s of ['', 'x'
 test('already aborted never starts',async()=>{const c=new AbortController();c.abort();assert.equal((await verifyBrowserFix('code',c.signal,()=>{assert.fail('created compiler')})).status,'unavailable')});
 test('abort cancels active worker',async()=>{const c=new AbortController();let reject, cancelled=0;const p=verifyBrowserFix('code',c.signal,()=>({compile:()=>new Promise((_,r)=>{reject=r}),cancel(){cancelled++;reject(Error('Compilation cancelled'))}}));c.abort();assert.equal((await p).status,'unavailable');assert.ok(cancelled>=1)});
 test('late success after abort never verifies',async()=>{const c=new AbortController();let resolve;const p=verifyBrowserFix('code',c.signal,fake(()=>new Promise(r=>{resolve=r})));c.abort();resolve(output);assert.equal((await p).status,'unavailable')});
+
+test('static SRAM overflow rejects candidate',async()=>assert.equal((await verifyBrowserFix('code',signal(),fake(async()=>{throw Error('Static SRAM overflow or invalid SRAM address')}))).status,'failed'));
+test('SRAM diagnostics visible',async()=>assert.match((await verifyBrowserFix('code',signal(),fake(async()=>({...output,diagnostics:'Static SRAM: 30/2048 bytes'})))).detail,/Static SRAM: 30/));

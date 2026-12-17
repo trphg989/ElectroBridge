@@ -9,7 +9,7 @@ export function makeBrowserCompiler(){
    // Arduino header injection only; this is C++, not the full Arduino .ino preprocessor.
    const result=await guard.compile('#include <Arduino.h>\n#line 1 "Sketch.ino"\n'+source)
    if(validateHex(result.hex)!==result.validatedHexBytes)throw Error('Firmware validation mismatch')
-   return {success:true,hex:result.hex,diagnostics:`Browser WASM: validated ${result.validatedHexBytes} flash bytes. SRAM not measured. Experimental AVR core 1.8.7.`}
+   return {success:true,hex:result.hex,diagnostics:`Browser WASM: validated ${result.validatedHexBytes} flash bytes. Static SRAM: ${result.sram.used}/${result.sram.limit} bytes (${result.sram.remaining} remaining; ${result.sram.warning}). Runtime stack/heap not verified. Experimental AVR core 1.8.7.`}
   }
  }
 }

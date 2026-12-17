@@ -1,0 +1,14 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {readStaticSram} from '../src/elfMemory.mjs';import {elfFixture} from './elfFixture.mjs';
+const one=(size,addr=0x800100,name='.bss')=>elfFixture([{name,addr,size,type:8}]);
+test('data and bss',()=>assert.deepEqual(readStaticSram(elfFixture()),{used:30,limit:2048,remaining:2018,warning:'normal'}));
+test('noinit and alignment gap',()=>assert.equal(readStaticSram(elfFixture([{name:'.noinit',addr:0x800120,size:4,type:8}])).used,36));
+test('empty static SRAM',()=>assert.equal(readStaticSram(elfFixture([])).used,0));
+for(const [size,warning] of [[1433,'normal'],[1434,'warning'],[1843,'warning'],[1844,'critical'],[2048,'critical']])test(`threshold ${size}`,()=>assert.equal(readStaticSram(one(size)).warning,warning));
+test('overflow',()=>assert.throws(()=>readStaticSram(one(2049)),/overflow/));
+test('IO overlap',()=>assert.throws(()=>readStaticSram(one(8,0x800060)),/overflow/));
+test('custom allocated SRAM',()=>assert.equal(readStaticSram(one(64,0x800100,'.custom')).used,64));
+test('overlapping sections',()=>assert.throws(()=>readStaticSram(elfFixture([{name:'.data',addr:0x800100,size:10,type:1},{name:'.bss',addr:0x800105,size:10,type:8}])),/Invalid/));
+test('wrong architecture',()=>{const e=elfFixture();e[18]=3;assert.throws(()=>readStaticSram(e),/Invalid/)});
+test('truncated ELF',()=>assert.throws(()=>readStaticSram(elfFixture().subarray(0,60)),/Invalid/));
+test('missing ELF',()=>assert.throws(()=>readStaticSram(undefined),/Invalid/));
+test('bad section table',()=>{const e=elfFixture();new DataView(e.buffer).setUint32(32,0xffffffff,true);assert.throws(()=>readStaticSram(e),/Invalid/)});

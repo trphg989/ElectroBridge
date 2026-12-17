@@ -13,12 +13,12 @@ export async function verifyBrowserFix(source:string,signal:AbortSignal,make:()=
   if(signal.aborted)return {status:'unavailable',detail:'Verification cancelled.'}
   if(!result.success||!result.hex||result.hex.length>500000)throw Error('Invalid compiler result')
   parseIntelHex(result.hex)
-  return {status:'verified',detail:'Browser WASM: proposed sketch compiled successfully. Circuit behavior is not verified.'}
+  return {status:'verified',detail:'Browser WASM: proposed sketch compiled successfully. Circuit behavior is not verified. ' + result.diagnostics}
  }catch(e){
   const detail=String(e).slice(0,24000)
   if(signal.aborted)return {status:'unavailable',detail:'Verification cancelled.'}
   // The upstream worker reports syntax errors and infrastructure errors through the same channel.
   // Only an explicit compiler diagnostic is treated as a rejected sketch.
-  return {status:/\[cc1plus\].*error:/i.test(detail)?'failed':'unavailable',detail}
+  return {status:/\[cc1plus\].*error:|Static SRAM overflow/i.test(detail)?'failed':'unavailable',detail}
  }finally{signal.removeEventListener('abort',cancel);compiler?.cancel()}
 }

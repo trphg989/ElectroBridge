@@ -1,3 +1,4 @@
+import { readStaticSram } from './elfMemory.mjs';
 export const LIMITS = Object.freeze({sourceBytes: 128000, hexChars: 500000, flashBytes: 32256, timeoutMs: 30000});
 export function validateHex(hex) {
   if (typeof hex !== 'string' || hex.length > LIMITS.hexChars) throw Error('Invalid or oversized HEX');
@@ -37,7 +38,9 @@ export function createCompiler(makeWorker, timeoutMs=LIMITS.timeoutMs) {
             const r=data.result;
             if(!r||r.fitsTarget!==true||!Number.isInteger(r.flashBytes)||r.flashBytes<1||r.flashBytes>LIMITS.flashBytes||r.target?.mcu!=='atmega328p')throw Error('Invalid target or flash overflow');
             const bytes=validateHex(r.hex);
-            finish(null,{hex:r.hex,flashBytes:r.flashBytes,validatedHexBytes:bytes});
+            if(bytes!==r.flashBytes)throw Error('Firmware validation mismatch');
+            const sram=readStaticSram(r.elf);
+            finish(null,{hex:r.hex,flashBytes:r.flashBytes,validatedHexBytes:bytes,sram});
           }catch(e){finish(e)}
         };
         worker.onerror=()=>finish(Error('Compiler worker failed'));
