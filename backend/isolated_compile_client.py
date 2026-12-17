@@ -58,11 +58,13 @@ def compile_via_service(source):
     if not isinstance(source,str) or not source.strip() or len(source)>32000 or '\x00' in source:
         raise HTTPException(422,'Invalid sketch.')
     try:
-        with httpx.Client(trust_env=False, follow_redirects=False, timeout=httpx.Timeout(155,connect=3)) as client:
+        with httpx.Client(trust_env=False, follow_redirects=False, timeout=httpx.Timeout(180,connect=3)) as client:
             with client.stream('POST',URL,json={'source':source},headers={'Authorization':'Bearer '+token,'Accept-Encoding':'identity'}) as response:
                 if response.status_code != 200:
-                    code = {429:429,503:503,504:504}.get(response.status_code,502)
-                    raise HTTPException(code,'Isolated compiler unavailable or rejected request.')
+                    code, detail = {429:(429,'Isolated compiler busy. Try again later.'),
+                                    503:(503,'Isolated compiler unavailable or requires operator review.'),
+                                    504:(504,'Isolated compiler timed out.')}.get(response.status_code,(502,'Isolated compiler returned an unexpected response.'))
+                    raise HTTPException(code,detail)
                 if response.headers.get('content-encoding','identity').lower() != 'identity':
                     raise ValueError('Unexpected encoding')
                 raw=bytearray()

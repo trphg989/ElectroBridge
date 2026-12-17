@@ -1,6 +1,7 @@
 """Bounded, authenticated ingress for the loopback compiler service."""
 import asyncio
 import secrets
+import threading
 from starlette.responses import JSONResponse
 
 MAX_BODY = 400_000  # accommodates escaped 32,000-character Unicode sketches
@@ -10,6 +11,7 @@ class CompileIngress:
     def __init__(self, app, token):
         self.app = app
         self.expected = ('Bearer ' + token).encode('ascii')
+        self.admission = threading.Lock()
 
     async def __call__(self, scope, receive, send):
         if scope['type'] != 'http' or scope['path'] != '/compile' or scope['method'] != 'POST':
@@ -20,6 +22,14 @@ class CompileIngress:
         auth = [v for k,v in headers if k == b'authorization']
         if len(auth) != 1 or not secrets.compare_digest(auth[0], self.expected):
             return await reject(401, 'Compiler authentication required.')
+        if not self.admission.acquire(blocking=False):
+            return await reject(429, 'Compiler busy. Try again later.')
+        try:
+            await self.accepted(scope, receive, send, headers, reject)
+        finally:
+            self.admission.release()
+
+    async def accepted(self, scope, receive, send, headers, reject):
         lengths = [v for k,v in headers if k == b'content-length']
         if lengths:
             if len(lengths) != 1 or not lengths[0].isdigit() or len(lengths[0]) > 10:

@@ -79,7 +79,7 @@ export default function ArduinoSketchEditor({onCompiled, onStart, onFinish, disa
  async function compile(run:boolean){
   if(inFlight.current||disabled)return;inFlight.current=true;setBusy(true);setResult('idle');setLog('Compiling for Arduino Uno…');onStart()
   try{
-   const response=await fetch('/api/arduino/compile',{method:'POST',headers:{'Content-Type':'application/json','X-ElectroBridge-Local':'1'},body:JSON.stringify({source}),signal:AbortSignal.timeout(105000)})
+   const response=await fetch('/api/arduino/compile',{method:'POST',headers:{'Content-Type':'application/json','X-ElectroBridge-Local':'1'},body:JSON.stringify({source}),signal:AbortSignal.timeout(210000)})
    const data=await response.json()
    if(!response.ok)throw new Error(typeof data.detail==='string'?data.detail:`Compiler API HTTP ${response.status}`)
    const output=data as CompileResult
