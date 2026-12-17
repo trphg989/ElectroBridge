@@ -36,8 +36,6 @@ class DemoGateway:
         if scope['type'] != 'http':
             return await self.api(scope, receive, send)
         path = scope['path']
-        if path.startswith('/api/arduino/'):
-            return await JSONResponse({'detail':'Arduino compilation is disabled in hosted mode.'}, status_code=403)(scope, receive, send)
         is_api = path == '/api' or path.startswith('/api/')
         headers = dict(scope['headers'])
         async def secured_send(message):
@@ -51,6 +49,10 @@ class DemoGateway:
             await send(message)
         async def reject(status, detail, extra=None):
             await JSONResponse({'detail':detail}, status_code=status, headers=extra)(scope, receive, secured_send)
+        # Only the exact debugger POST is allowed through the normal gateway.
+        # Keep all other Arduino routes disabled, including future compiler routes.
+        if path.startswith('/api/arduino/') and not (path == '/api/arduino/debug' and scope['method'] == 'POST'):
+            return await reject(403, 'Arduino compilation is disabled in hosted mode.')
         # Public liveness only: no configuration, data, or AI access.
         if path == '/healthz' and scope['method'] in ('GET', 'HEAD'):
             return await JSONResponse({'status':'ok'})(scope, receive, secured_send)

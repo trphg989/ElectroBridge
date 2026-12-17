@@ -21,6 +21,10 @@ class GatewayTests(unittest.TestCase):
         def health(): return {'status':'ok'}
         @api.post('/api/echo')
         async def echo(request: Request): return {'body':(await request.body()).decode()}
+        @api.post('/api/arduino/debug')
+        async def debug(request: Request): return {'body':(await request.body()).decode()}
+        @api.post('/api/arduino/compile')
+        def compile_route(): return {'unexpected':True}
         self.gateway = DemoGateway(api,self.tmp.name,'test-password-123456',['https://demo.example'],max_writes=2)
         self.client = TestClient(self.gateway, base_url="https://demo.example")
         self.auth = ('demo','test-password-123456')
@@ -106,3 +110,24 @@ class GatewayTests(unittest.TestCase):
             self.gateway.origins = set(configured_origins())
         self.assertIn('secure', self.login().headers['set-cookie'].lower())
         self.assertEqual(self.client.post('/api/echo', headers=self.origin, content='cloud').json(), {'body':'cloud'})
+
+    def test_hosted_compiler_blocked(self):
+        c = self.signed()
+        for path in ('/api/arduino/compile', '/api/arduino/compile/', '/api/arduino/future'):
+            r = c.post(path, headers=self.origin | {'x-electrobridge-local':'1'})
+            self.assertEqual(r.status_code, 403)
+            self.assertEqual(r.headers['x-content-type-options'], 'nosniff')
+    def test_hosted_debug_requires_login(self):
+        self.assertEqual(self.client.post('/api/arduino/debug', headers=self.origin).status_code, 401)
+    def test_hosted_debug_requires_origin(self):
+        self.assertEqual(self.signed().post('/api/arduino/debug').status_code, 403)
+    def test_hosted_debug_body_and_rate(self):
+        c = self.signed()
+        self.assertEqual(c.post('/api/arduino/debug', headers=self.origin | {'Content-Length':str(MAX_BODY+1)}, content='x').status_code, 413)
+        for _ in range(2):
+            self.assertEqual(c.post('/api/arduino/debug', headers=self.origin, content='hello').json(), {'body':'hello'})
+        self.assertEqual(c.post('/api/arduino/debug', headers=self.origin).status_code, 429)
+    def test_hosted_debug_exact_post_only(self):
+        c = self.signed()
+        self.assertEqual(c.get('/api/arduino/debug').status_code, 403)
+        self.assertEqual(c.post('/api/arduino/debug/', headers=self.origin).status_code, 403)

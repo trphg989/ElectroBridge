@@ -7,7 +7,9 @@ RUN npm run build
 
 FROM python:3.14-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
-RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libgomp1 && rm -rf /var/lib/apt/lists/*     && groupadd --system eb && useradd --system --gid eb --home-dir /app eb
+RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libgomp1 ngspice && rm -rf /var/lib/apt/lists/*     && groupadd --system eb && useradd --system --gid eb --home-dir /app eb
+RUN ngspice --version
+ENV ELECTROBRIDGE_ARDUINO_COMPILE=0
 WORKDIR /app
 COPY backend/requirements.txt backend/requirements.txt
 RUN python -m pip install -r backend/requirements.txt

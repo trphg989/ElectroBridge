@@ -1,21 +1,120 @@
-# ElectroBridge — Cloud Release Candidate
+# ElectroBridge
 
-AI-powered electronics learning workspace: identify components, interpret datasheets, collect evidence, simulate ideal circuits, diagnose simulated faults, and compare manually entered component specifications.
+**AI-Powered Electronics Learning & Simulation Platform**
 
-## Deploy on Render
+Design | Simulate | Program | Analyze | Learn
 
-1. Create a new private GitHub repository and push this clean source snapshot. No `.env`, personal SQLite data, or Git history is included.
-2. In Render, create a Blueprint connected to that repository (`render.yaml`), or a Docker Web Service from the repository root. Select Free for initial testing; verify current limits before upgrading.
-3. Enter `GEMINI_API_KEY` (prefer a dedicated demo project/key with a quota/budget) and `ELECTROBRIDGE_DEMO_PASSWORD` (a unique random password of at least 16 characters) as secret environment variables. Do not publish them in the repository, video, or project description.
-4. Render sets `PORT` and `RENDER_EXTERNAL_URL`; the gateway uses the HTTPS origin automatically. Health check: `/healthz` (only liveness), not the authenticated `/api/health`.
-5. When deployed, open the actual Render HTTPS URL, username `demo`, then the demo password. Test from a phone with Tailscale disconnected. Use Logout to end the session.
+Current version: **1.0.0-rc.4**
 
-## Local checks
+## Overview
 
-With the original project virtual environment activated, in `backend`: `python -m unittest discover -s . -p "test_*.py" -v` and `python -m pip check`. In `frontend`: `npm ci`, `npm run build`, `npm audit`. The upload lacked the original ESLint configuration, so run lint in the original project or restore that config before running lint here.
+ElectroBridge is an integrated educational electronics
+workspace combining circuit design, deterministic simulation,
+embedded programming, virtual instruments and AI-assisted
+engineering analysis.
 
-Optional local Docker check: `docker build -t electrobridge-demo .` and run using an untracked env file with demo credentials, mapping localhost port 8000 to container port 10000. For this local check use `http://127.0.0.1:8000`.
+## Core Features
 
-## Limits
+- Virtual Electronics Lab
+- DC and AC circuit simulation
+- SPICE operating point, transient and sweep analysis
+- Semiconductor simulation
+- Digital and sequential logic
+- Virtual multimeter, oscilloscope and logic analyzer
+- Signal generator
+- Arduino Uno firmware simulation
+- GPIO, ADC, PWM and serial monitoring
+- AI Engineering Inspector
+- AI Engineering Copilot
+- AI-assisted Arduino code repair
+- Component Finder and Component Passport
+- Datasheet Decoder and Component Alternatives
+- Integrated schematic and source-code projects
 
-This is a shared-password demo with one worker and in-memory sessions, not a multi-user production service. All signed-in users share the demo Passport database and can modify it. Use only non-sensitive demo data; it starts empty, and Free storage is ephemeral. Free instances may cold start and have constrained memory. The educational solvers use idealized circuit models; AI identification and compatibility results require verification. No real-world safety or replacement certification is implied. Limit who receives the password and monitor AI usage. No deployment, dependency installation on Render, or real Gemini request is guaranteed by this bundle alone.
+## Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React, TypeScript, Vite |
+| Backend | Python, FastAPI |
+| Circuit simulation | Deterministic solvers, ngspice |
+| MCU simulation | AVR8js |
+| Local compiler | Arduino CLI |
+| Artificial intelligence | Google Gemini |
+| Deployment | Docker, Render |
+
+## Validation
+
+- Backend: 438 passing tests
+- Frontend: 243 checks in the established test inventory
+- Total regression inventory: 681 checks
+- All 11 automated validation groups passed
+- TypeScript and production build passed
+- Python and npm audits reported no known vulnerabilities
+  in the tested environments
+
+Cloud deployment and browser acceptance remain separate
+release gates.
+
+## Documentation
+
+- [Product overview](docs/PRODUCT_OVERVIEW.md)
+- [User guide](docs/USER_GUIDE.md)
+- [Installation](docs/INSTALLATION.md)
+- [Deployment and security](docs/DEPLOYMENT_SECURITY.md)
+- [Changelog](docs/CHANGELOG_1.0.md)
+
+## Local Development
+
+Follow the installation guide to configure Python, Node.js,
+ngspice and optional Arduino CLI.
+
+Run the backend and frontend in separate terminals.
+Keep development services bound to loopback.
+
+The unified Windows regression runner is available at
+scripts/ElectroBridge_RC2_Check.ps1.
+
+## Hosted Demo
+
+The repository includes a Dockerfile and Render configuration.
+
+Connect the private ElectroBridge repository to a staging
+Docker Web Service and select the develop-v2 branch.
+
+Configure GEMINI_API_KEY and ELECTROBRIDGE_DEMO_PASSWORD
+as server-side secrets. Use a dedicated, quota-limited AI key
+and a unique password of at least 16 characters.
+
+Render supplies PORT and RENDER_EXTERNAL_URL.
+Use /healthz for the public liveness check.
+
+Sign in using username demo and the configured password.
+
+The hosted Arduino compiler is disabled.
+Authenticated AI debugging remains available subject to
+origin checks, request limits and provider availability.
+
+The Dockerfile includes ngspice, but actual cloud operation
+must be verified during staging.
+
+## Security and Limitations
+
+ElectroBridge is an educational platform, not a certified
+electrical safety or engineering verification tool.
+
+AI recommendations require independent review.
+Simulation models have documented limitations.
+
+The hosted demo uses a shared password, one worker and
+in-memory sessions. Component Passport data is shared
+between authenticated demo users and is not private
+per-user storage. Free hosting storage may be ephemeral.
+
+Never submit confidential data or expose API keys.
+Do not enable arbitrary hosted compilation without
+appropriate operating-system isolation.
+
+## Repository
+
+https://github.com/trphg989/ElectroBridge
