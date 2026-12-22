@@ -33,7 +33,9 @@ load_dotenv(
 )
 
 client = genai.Client(
-    api_key=os.getenv("GEMINI_API_KEY")
+    api_key=os.getenv("GEMINI_API_KEY"),
+    # Transport timeout for each provider request (milliseconds).
+    http_options=types.HttpOptions(timeout=45000)
 )
 
 MODEL = "gemini-3.5-flash-lite"

@@ -36,6 +36,16 @@ class GatewayTests(unittest.TestCase):
         return self.client
     def tearDown(self):
         self.client.close(); self.tmp.cleanup()
+    def test_session_mode(self):
+        self.assertEqual(self.client.get('/api/session').status_code,401)
+        c = self.signed()
+        r = c.get('/api/session')
+        self.assertEqual(r.json(), {'mode':'demo'})
+        self.assertIn('no-store',r.headers['cache-control'])
+        self.assertEqual(c.post('/api/session',headers=self.origin).status_code,405)
+    def test_neutral_branding(self):
+        for path in ('/login','/logout'):
+            self.assertNotIn('Ryze Hacks 2026',self.client.get(path).text)
     def test_password_required(self): self.assertEqual(self.client.get('/',follow_redirects=False).status_code,303)
     def test_api_protected(self): self.assertEqual(self.client.get('/api/health').status_code,401)
     def test_static(self): self.assertIn('ElectroBridge',self.signed().get('/').text)
@@ -144,6 +154,8 @@ class GuestGatewayTests(unittest.TestCase):
             return {'hosted': request.scope.get('electrobridge_hosted_debug', False)}
         @api.post('/api/spice/simulate')
         def simulate(): return {'ok':True}
+        @api.post('/api/circuit/analyze')
+        def analyze(): return {'ok':True}
         @api.get('/api/passports')
         def passports(): return {'private':True}
         self.gateway = DemoGateway(api, self.tmp.name, 'test-password-123456',
@@ -156,6 +168,25 @@ class GuestGatewayTests(unittest.TestCase):
         r = self.client.post('/guest', headers=self.origin, follow_redirects=False)
         self.assertEqual(r.status_code,303)
         return r
+    def test_guest_session_mode_and_upgrade(self):
+        self.assertEqual(self.client.get('/api/session').status_code,401)
+        self.guest()
+        with patch('production_app.GUEST_REQUESTS_PER_SESSION',1):
+            for _ in range(3):
+                r = self.client.get('/api/session')
+                self.assertEqual(r.json(),{'mode':'guest'})
+                self.assertIn('no-store',r.headers['cache-control'])
+            self.assertEqual(self.client.get('/api/health').status_code,200)
+        self.assertEqual(self.client.post('/login',headers=self.origin,data={'username':'demo','password':'test-password-123456'},follow_redirects=False).status_code,303)
+        self.assertEqual(self.client.get('/api/session').json(),{'mode':'demo'})
+    def test_guest_shared_passport_writes_still_blocked(self):
+        self.guest()
+        for method,path in [('GET','/api/passports'),('POST','/api/passports'),('PATCH','/api/passports/private'),('DELETE','/api/passports/private'),('POST','/api/passports/private/sources')]:
+            self.assertEqual(self.client.request(method,path,headers=self.origin).status_code,403)
+    def test_guest_shared_context_blocked(self):
+        self.guest()
+        self.assertEqual(self.client.post('/api/circuit/analyze',headers=self.origin,json={'include_passport_context':True}).status_code,403)
+        self.assertEqual(self.client.post('/api/circuit/analyze',headers=self.origin,json={'include_passport_context':False}).status_code,200)
     def test_guest_disabled_default(self):
         self.gateway.guest_enabled = False
         self.assertNotIn('Continue as Guest', self.client.get('/login').text)

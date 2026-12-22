@@ -15,6 +15,8 @@ const ArduinoLab = lazy(() => import('./ArduinoLab'))
 const VirtualLab = lazy(() => import('./VirtualLab'))
 const LearningJourney = lazy(() => import('./LearningJourney'))
 const ComponentAlternatives = lazy(() => import('./ComponentAlternatives'))
+const HelpCenter = lazy(() => import('./HelpCenter'))
+type AppModule = Module | 'help'
 
 function ModuleLoading() {
   return <div role="status" aria-live="polite" className="eb-module-loading"><span className="spinner" aria-hidden="true" /> Loading module…</div>
@@ -23,10 +25,10 @@ function ModuleLoading() {
 const API_URL = ''
 
 export default function App() {
-  const [activeModule, setActiveModule] = useState<Module>('journey')
+  const [activeModule, setActiveModule] = useState<AppModule>('journey')
   const [apiOnline, setApiOnline] = useState(false)
   const [checkingApi, setCheckingApi] = useState(true)
-  const [opened, setOpened] = useState<Set<Module>>(() => new Set(['journey']))
+  const [opened, setOpened] = useState<Set<AppModule>>(() => new Set(['journey']))
 
   const [lab,setLab] = useState<Lab>('dc-rc')
   const [comparison,setComparison] = useState<{original:Passport|null; revision:number}>({original:null,revision:0})
@@ -34,7 +36,7 @@ export default function App() {
     setComparison(old=>({original,revision:old.revision+1}))
     openModule('alternatives')
   }
-  function openModule(module: Module, targetLab?:Lab) {
+  function openModule(module: AppModule, targetLab?:Lab) {
     if (targetLab) setLab(targetLab)
     setOpened(previous => previous.has(module) ? previous : new Set([...previous, module]))
     setActiveModule(module)
@@ -92,6 +94,7 @@ export default function App() {
             onClick={() => openModule('alternatives')}>Component Alternatives</button>
           <button className={`nav-item ${activeModule === 'virtual-lab' ? 'active' : ''}`} aria-pressed={activeModule === 'virtual-lab'} onClick={() => openModule('virtual-lab')}>Virtual Lab</button>
         <button className={`nav-item ${activeModule === 'arduino-lab' ? 'active' : ''}`} aria-pressed={activeModule === 'arduino-lab'} onClick={() => openModule('arduino-lab')}>Arduino Lab</button>
+          <button className={`nav-item ${activeModule === 'help' ? 'active' : ''}`} aria-pressed={activeModule === 'help'} onClick={() => openModule('help')}>Help</button>
         </nav>
         <div className="eb-account">
         <div className="api-status" role="status" aria-live="polite" style={{
@@ -120,6 +123,7 @@ export default function App() {
         </div>
         <div hidden={activeModule !== 'virtual-lab'}>{opened.has('virtual-lab') && <Suspense fallback={<ModuleLoading />}><VirtualLab active={activeModule === 'virtual-lab'} /></Suspense>}</div>
       <div hidden={activeModule !== 'arduino-lab'}>{opened.has('arduino-lab') && <Suspense fallback={<ModuleLoading />}><ArduinoLab active={activeModule === 'arduino-lab'} /></Suspense>}</div>
+        <div hidden={activeModule !== 'help'}>{opened.has('help') && <Suspense fallback={<ModuleLoading />}><HelpCenter open={openModule} /></Suspense>}</div>
       </main>
       <footer className="footer">
         <span>ElectroBridge &copy; 2026</span>

@@ -2,6 +2,8 @@
 import os
 import logging
 
+import httpx
+
 from dotenv import load_dotenv
 
 from fastapi import (
@@ -432,7 +434,10 @@ async def decode_datasheet(
 
     try:
 
-        result = analyze_datasheet(
+        # PDF extraction, synchronous Gemini calls and retry sleeps must
+        # not block the ASGI event loop or other users' health requests.
+        result = await run_in_threadpool(
+            analyze_datasheet,
 
             pdf_bytes,
 
@@ -457,6 +462,13 @@ async def decode_datasheet(
         raise HTTPException(
             status_code=400,
             detail=str(error)
+        ) from error
+
+    except (httpx.TimeoutException, TimeoutError) as error:
+
+        raise HTTPException(
+            status_code=504,
+            detail="The AI service timed out. Please try again."
         ) from error
 
     except Exception as error:

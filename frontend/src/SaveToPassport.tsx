@@ -1,7 +1,7 @@
 
 import { useState } from 'react'
 
-import { passportApi } from './passportApi'
+import { passportApi, getPassportMode } from './passportApi'
 
 import type {
   Passport,
@@ -59,6 +59,7 @@ export default function SaveToPassport({
 }: SaveToPassportProps) {
 
   const [open, setOpen] = useState(false)
+  const [guest, setGuest] = useState(false)
 
   const [busy, setBusy] = useState(false)
 
@@ -103,6 +104,8 @@ export default function SaveToPassport({
     setSelectedId('')
 
     try {
+
+      setGuest((await getPassportMode()) === 'guest')
 
       const candidates: Passport[] = []
 
@@ -450,6 +453,7 @@ export default function SaveToPassport({
             </div>
 
 
+            {guest && <p className="stp-muted" role="note">Guest Mode: your Passport is stored only in this browser. Clearing site data removes it. Use Export JSON in Component Passport to keep a copy.</p>}
             <h3>Choose a destination</h3>
 
 

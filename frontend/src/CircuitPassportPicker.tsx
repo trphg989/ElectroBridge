@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { passportApi } from './passportApi'
+import { isGuestPassportId } from './guestPassportStore'
 import type { Passport } from './passportApi'
 import type { Component } from './circuitApi'
 import PassportTechnicalIntelligence from './PassportTechnicalIntelligence'
@@ -62,7 +63,7 @@ export default function CircuitPassportPicker({component, disabled, onLink}: {co
       {loading?<p>Loading Passports…</p>:<><label>Compatible Passports<select value={choice} disabled={disabled} onChange={e=>{setDetailResult(null);setChoice(e.target.value)}}><option value="">Select a Passport</option>{items.map(p=><option key={p.id} value={p.id}>{p.part_number} · {p.manufacturer||'Unknown manufacturer'} · {p.name}</option>)}</select></label>{!items.length&&<p>No compatible records on this page.</p>}<div className="ctp-pages"><button type="button" disabled={disabled||offset===0} onClick={()=>{refreshList();setOffset(n=>Math.max(0,n-50))}}>Previous</button><button type="button" disabled={disabled||!more} onClick={()=>{refreshList();setOffset(n=>n+50)}}>Next</button></div></>}
       {choice&&open&&!currentDetail&&<p role="status">Loading Passport details…</p>}
       {error&&<p role="alert" className="ct-warning">{error}</p>}
-      {detail&&detail.id===choice&&<div><strong>{detail.part_number} · {detail.manufacturer||'Unknown manufacturer'}</strong><p>Stored status: {detail.verification_status}. Manual engineering review required.</p><p>Evidence sources: {detail.source_count}</p>{detail.sources?.map(s=><details key={s.id}><summary>{s.source_filename||s.source_type}</summary><PassportTechnicalIntelligence payload={s.payload} sourceType={s.source_type}/></details>)}<p className="ct-warning">Review source conditions before manually editing parameters. No automatic rating or voltage conversion is performed.</p><button type="button" disabled={disabled} onClick={()=>{onLink(detail);clearChoice();setOpen(false)}}>Confirm identity link</button></div>}
+      {detail&&detail.id===choice&&<div><strong>{detail.part_number} · {detail.manufacturer||'Unknown manufacturer'}</strong><p>Stored status: {detail.verification_status}. Manual engineering review required.</p><p>Evidence sources: {detail.source_count}</p>{detail.sources?.map(s=><details key={s.id}><summary>{s.source_filename||s.source_type}</summary><PassportTechnicalIntelligence payload={s.payload} sourceType={s.source_type}/></details>)}<p className="ct-warning">Review source conditions before manually editing parameters. No automatic rating or voltage conversion is performed.</p>{isGuestPassportId(detail.id)?<p className="ct-muted">Guest Passports stay in this browser. Review the identity and enter circuit parameters manually; server-side Passport linking is available with demo sign-in.</p>:<button type="button" disabled={disabled} onClick={()=>{onLink(detail);clearChoice();setOpen(false)}}>Confirm identity link</button>}</div>}
     </div>}
   </div>
 }

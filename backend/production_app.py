@@ -1,5 +1,6 @@
 """Single-process, password-protected ElectroBridge demo deployment."""
 import os
+import json
 import re
 import asyncio
 import secrets
@@ -199,6 +200,12 @@ class DemoGateway:
             except HTTPException as exc:
                 return await reject(exc.status_code, str(exc.detail))
         method = scope['method']
+        # Read-only session mode for client-side Passport storage selection.
+        # Authenticate first; never return tokens or enable shared DB access.
+        if path == '/api/session':
+            if method not in ('GET', 'HEAD'):
+                return await reject(405, 'Method not allowed.')
+            return await JSONResponse({'mode': 'guest' if guest is not None else 'demo'})(scope, receive, secured_send)
         if guest is not None:
             if not guest_route_allowed(method, path):
                 return await reject(403, 'This feature requires demo sign-in.')
@@ -247,6 +254,15 @@ class DemoGateway:
                 body.extend(chunk)
                 if not message.get('more_body', False):
                     break
+            # Guests can inspect local Passport identities in the browser, but
+            # may not resolve shared Passport records through circuit AI context.
+            if guest is not None and path in ('/api/circuit/analyze', '/api/circuit/knowledge', '/api/circuit/explain'):
+                try:
+                    payload = json.loads(body)
+                except (ValueError, UnicodeError, RecursionError):
+                    return await reject(400, 'Invalid circuit request.')
+                if isinstance(payload, dict) and payload.get('include_passport_context'):
+                    return await reject(403, 'Shared Passport context requires demo sign-in.')
             delivered = False
             async def replay():
                 nonlocal delivered
@@ -270,9 +286,9 @@ def login_page(error=False, logout=False, guest_enabled=False):
     if guest_enabled and not logout:
         form += ('<div style="text-align:center;color:#b8cbdb">or</div>'
                  '<form method="post" action="/guest"><button style="background:transparent;color:#7dd3fc;border:1px solid #7dd3fc">Continue as Guest</button></form>'
-                 '<p style="font-size:13px">No account required. Explore the demo with limited AI requests.</p>')
+                 '<p style="font-size:13px">No account required. Explore with limited AI requests and local Component Passports.</p>')
     return ('''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ElectroBridge | Sign in</title><link rel="icon" href="/favicon.svg"><style>
-    *{box-sizing:border-box}body{margin:0;background:#0b1120;color:#e2e8f0;font:16px system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;padding:20px}main{width:min(100%,420px);background:#142436;border:1px solid #405a75;border-radius:18px;padding:28px}h1{font-size:24px}p{color:#b8cbdb}label{display:block;margin:18px 0 6px}input,button{width:100%;font:inherit;min-height:48px;border-radius:8px;padding:12px}input{background:#0b1928;color:#fff;border:1px solid #64748b}button{margin:22px 0 8px;background:#7dd3fc;color:#102030;border:0;font-weight:700;cursor:pointer}a{color:#7dd3fc}.brand{color:#7dd3fc;font-weight:700}.error{color:#fca5a5}footer{margin-top:24px;color:#b8cbdb;font-size:13px}</style></head><body><main><div class="brand">ElectroBridge</div>''' + form + '<footer>AI-powered electronics learning · Ryze Hacks 2026</footer></main></body></html>')
+    *{box-sizing:border-box}body{margin:0;background:#0b1120;color:#e2e8f0;font:16px system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;padding:20px}main{width:min(100%,420px);background:#142436;border:1px solid #405a75;border-radius:18px;padding:28px}h1{font-size:24px}p{color:#b8cbdb}label{display:block;margin:18px 0 6px}input,button{width:100%;font:inherit;min-height:48px;border-radius:8px;padding:12px}input{background:#0b1928;color:#fff;border:1px solid #64748b}button{margin:22px 0 8px;background:#7dd3fc;color:#102030;border:0;font-weight:700;cursor:pointer}a{color:#7dd3fc}.brand{color:#7dd3fc;font-weight:700}.error{color:#fca5a5}footer{margin-top:24px;color:#b8cbdb;font-size:13px}</style></head><body><main><div class="brand">ElectroBridge</div>''' + form + '<footer>AI-powered electronics learning</footer></main></body></html>')
 
 
 def configured_origins():

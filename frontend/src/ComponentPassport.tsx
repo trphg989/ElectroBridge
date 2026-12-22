@@ -1,7 +1,8 @@
 
 import { useEffect, useState } from 'react'
 
-import { passportApi } from './passportApi'
+import { passportApi, getPassportMode } from './passportApi'
+import { GUEST_PASSPORT_KEY } from './guestPassportStore'
 
 import type {
   Passport,
@@ -108,6 +109,8 @@ export default function ComponentPassport() {
   const [selected, setSelected] =
     useState<Passport | null>(null)
 
+  const [guest, setGuest] = useState(false)
+
   const [search, setSearch] = useState('')
 
   const [activeSearch, setActiveSearch] = useState('')
@@ -145,6 +148,8 @@ export default function ComponentPassport() {
 
       try {
 
+        const mode = await getPassportMode()
+        if (!cancelled) setGuest(mode === 'guest')
         const data = await passportApi.list(
           activeSearch,
           PAGE_SIZE,
@@ -179,6 +184,19 @@ export default function ComponentPassport() {
 
   }, [activeSearch, offset, revision])
 
+
+  useEffect(() => {
+    const refresh = () => { setLoading(true); setRevision(value => value + 1) }
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === GUEST_PASSPORT_KEY || event.key === null) refresh()
+    }
+    window.addEventListener('passport-updated', refresh)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.removeEventListener('passport-updated', refresh)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [])
 
   function refreshLibrary() {
 
@@ -528,7 +546,7 @@ export default function ComponentPassport() {
 
         <div className="cp-features">
 
-          <span>Persistent storage</span>
+          <span>{guest ? 'Local browser storage' : 'Persistent storage'}</span>
 
           <span>Data provenance</span>
 
@@ -536,6 +554,7 @@ export default function ComponentPassport() {
 
         </div>
 
+        {guest && <p role="note" className="cp-muted">Guest library: saved only in this browser, separate from shared records. Anyone using this browser profile can access these records in Guest Mode. Export important Passports before clearing site data.</p>}
       </header>
 
 

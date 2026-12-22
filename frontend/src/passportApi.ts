@@ -1,3 +1,5 @@
+import { createGuestPassportStore } from './guestPassportStore'
+import { createPassportModeResolver, routePassportOperation } from './passportMode'
 
 const API_URL = '/api/passports'
 
@@ -84,7 +86,7 @@ async function request<T>(
 // PASSPORT OPERATIONS
 // ==========================================
 
-export const passportApi = {
+const serverPassportApi = {
 
   list(search = '', limit = 50, offset = 0) {
 
@@ -167,4 +169,29 @@ export const passportApi = {
 
   }
 
+}
+
+export const getPassportMode = createPassportModeResolver((...args) => fetch(...args), import.meta.env.DEV)
+
+function guestStore() {
+  try { return createGuestPassportStore(window.localStorage) }
+  catch { throw new Error('Browser storage is unavailable. Enable site storage to use Guest Passports.') }
+}
+
+const route = <T>(local: () => T, server: () => Promise<T>) =>
+  routePassportOperation(getPassportMode, local, server)
+
+// The gateway still denies all shared Passport endpoints to guests.
+export const passportApi = {
+  list: (search = '', limit = 50, offset = 0) =>
+    route<PassportList>(() => guestStore().list(search, limit, offset), () => serverPassportApi.list(search, limit, offset)),
+  get: (id: string) => route<Passport>(() => guestStore().get(id), () => serverPassportApi.get(id)),
+  create: (data: PassportInput) => route<Passport>(() => guestStore().create(data), () => serverPassportApi.create(data)),
+  update: (id: string, data: Partial<PassportInput>) =>
+    route<Passport>(() => guestStore().update(id, data), () => serverPassportApi.update(id, data)),
+  remove: (id: string) => route(() => guestStore().remove(id), () => serverPassportApi.remove(id)),
+  addSource: (id: string, data: SourceInput) =>
+    route<Passport>(() => guestStore().addSource(id, data), () => serverPassportApi.addSource(id, data)),
+  removeSource: (id: string, sourceId: string) =>
+    route(() => guestStore().removeSource(id, sourceId), () => serverPassportApi.removeSource(id, sourceId)),
 }
